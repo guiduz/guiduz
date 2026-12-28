@@ -1,7 +1,9 @@
 package it.guiduz.seniorcare
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
@@ -18,7 +20,9 @@ import it.guiduz.seniorcare.ui.SeniorTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Il tema è sempre chiaro: icone di sistema scure anche col telefono in modalità scura.
+        val bars = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        enableEdgeToEdge(bars, bars)
         setContent {
             SeniorTheme {
                 // null finché il DataStore non ha risposto: evita un lampo della configurazione.
