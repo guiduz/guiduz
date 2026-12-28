@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Intestazione -->
+    <string name="home_battery_ok">Batteria carica</string>
+    <string name="home_battery_low">Da caricare</string>
+    <string name="home_battery_critical">Quasi scarica</string>
+    <string name="home_battery_charging">In carica</string>
+    <string name="home_battery_description">Batteria: %1$s</string>
+
+    <!-- Avvisi -->
+    <string name="home_notice_airplane">Non puoi telefonare</string>
+    <string name="home_notice_airplane_why">La modalità aereo è accesa.</string>
+    <string name="home_notice_airplane_fix">Vai a spegnerla</string>
+    <string name="home_notice_ringer">Il telefono non suona</string>
+    <string name="home_notice_ringer_why">Non senti chi ti chiama.</string>
+    <string name="home_notice_dnd_why">«Non disturbare» è acceso.</string>
+    <string name="home_notice_ringer_fix">Riaccendi la suoneria</string>
+    <string name="home_notice_offline">Manca internet</string>
+    <string name="home_notice_offline_why">WhatsApp non funziona.</string>
+    <string name="home_notice_offline_fix">Riaccendi internet</string>
+
+    <!-- Contatti -->
+    <string name="home_contacts_title">Chi vuoi chiamare?</string>
+    <string name="home_contacts_empty">Qui non c\'è ancora nessuno da chiamare. Chiedi a un familiare di aggiungere i numeri.</string>
+    <string name="home_contact_description">Chiama %1$s</string>
+    <string name="home_call_title">Chiami %1$s?</string>
+    <string name="home_call_yes">Sì, chiama</string>
+    <string name="home_no">No</string>
+    <string name="home_call_failed">Non riesco a chiamare %1$s</string>
+    <string name="home_call_failed_why">Riprova fra poco.</string>
+    <string name="home_choose_title">Chi di loro?</string>
+    <string name="home_back">Torna indietro</string>
+    <string name="home_ok">Ho capito</string>
+
+    <!-- Azioni -->
+    <string name="home_torch_turn_on">Accendi torcia</string>
+    <string name="home_torch_turn_off">Spegni torcia</string>
+    <string name="home_whatsapp">WhatsApp</string>
+    <string name="home_camera">Fai una foto</string>
+    <string name="home_photos">Le tue foto</string>
+    <string name="home_family">Impostazioni del familiare</string>
+    <string name="home_torch_failed">La torcia non si accende</string>
+    <string name="home_torch_failed_why">Chiudi la fotocamera e riprova.</string>
+    <string name="home_torch_missing">Questo telefono non ha la torcia</string>
+    <string name="home_whatsapp_missing">WhatsApp non c\'è su questo telefono</string>
+    <string name="home_camera_missing">Non trovo la fotocamera</string>
+    <string name="home_photos_missing">Non trovo le foto</string>
+    <string name="home_settings_missing">Non riesco ad aprire le impostazioni</string>
+    <string name="home_ask_family">Chiedi aiuto a un familiare.</string>
+
+    <!-- Voce -->
+    <string name="home_voice">Parla</string>
+    <string name="home_voice_hint">Di\' un nome o «torcia»</string>
+    <string name="home_voice_prompt">Di\' un nome, «torcia», «foto» o «aiuto»</string>
+    <string name="home_voice_unknown">Non ho capito</string>
+    <string name="home_voice_examples">Prova a dire «%1$s», «torcia», «foto» o «aiuto».</string>
+    <string name="home_voice_examples_no_contacts">Prova a dire «torcia», «foto» o «aiuto».</string>
+    <string name="home_voice_failed">Non riesco ad ascoltarti</string>
+
+    <!-- SOS -->
+    <string name="home_sos">SOS</string>
+    <string name="home_sos_idle">Tieni premuto per chiedere aiuto</string>
+    <string name="home_sos_holding">Continua a premere</string>
+    <string name="home_sos_released">Hai lasciato presto. Tieni premuto.</string>
+    <string name="home_sos_description">SOS. Chiedi aiuto</string>
+    <string name="home_sos_action">chiedere aiuto</string>
+    <string name="home_sos_confirm_title">Hai bisogno di aiuto?</string>
+    <string name="home_sos_confirm_body">Chiamo %1$s.</string>
+    <string name="home_sos_confirm_body_112">Preparo la chiamata al 112.</string>
+    <string name="home_sos_confirm_yes">Sì, chiedi aiuto</string>
+    <string name="home_sos_progress">Sto chiedendo aiuto</string>
+    <string name="home_sos_progress_body">Aspetta un momento.</string>
+    <string name="home_sos_calling">Sto chiamando %1$s</string>
+    <string name="home_sos_calling_nobody">Sto chiamando</string>
+    <string name="home_sos_calling_body">Resta vicino al telefono e parla.</string>
+    <string name="home_sos_dialer">Premi il tasto verde per chiamare il 112</string>
+    <string name="home_sos_dialer_body">Se non vedi il tasto verde, tocca qui sotto.</string>
+    <string name="home_sos_open_112">Apri il 112</string>
+    <string name="home_sos_failed">Non riesco a chiamare</string>
+    <string name="home_sos_failed_body">Riprova, o apri il 112 e premi il tasto verde.</string>
+    <string name="home_sos_retry">Riprova</string>
+    <string name="home_close">Chiudi</string>
+
+    <!-- Avvisi a schermo intero -->
+    <string name="alert_battery_low_title">Metti il telefono in carica</string>
+    <string name="alert_battery_low_body">La batteria sta finendo.</string>
+    <string name="alert_battery_critical_title">Metti subito il telefono in carica</string>
+    <string name="alert_battery_critical_body">Fra poco si spegne.</string>
+    <string name="alert_ringer_title">Il telefono non suona</string>
+    <string name="alert_ringer_body">Non senti chi ti chiama.</string>
+    <string name="alert_airplane_title">Non puoi telefonare</string>
+    <string name="alert_airplane_body">La modalità aereo è accesa.</string>
+    <string name="alert_check_in_title">Tutto bene?</string>
+    <string name="alert_check_in_body">Non usi il telefono da un po\'.</string>
+    <string name="alert_check_in_ok">Sto bene</string>
+    <string name="alert_check_in_help">Ho bisogno di aiuto</string>
+    <string name="alert_not_now">Non ora</string>
+</resources>
