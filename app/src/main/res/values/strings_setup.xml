@@ -1,0 +1,250 @@
+<resources>
+    <!-- Comuni -->
+    <string name="setup_back">Indietro</string>
+    <string name="setup_next">Avanti</string>
+    <string name="setup_save">Salva</string>
+    <string name="setup_cancel">Annulla</string>
+    <string name="setup_edit">Modifica</string>
+    <string name="setup_delete">Elimina</string>
+    <string name="setup_send">Invia</string>
+    <string name="setup_on">Attivo</string>
+    <string name="setup_off">Spento</string>
+    <string name="setup_step">Passo %1$d di %2$d</string>
+    <string name="setup_decrease">Diminuisci: %1$s</string>
+    <string name="setup_increase">Aumenta: %1$s</string>
+    <string name="setup_minutes">%1$d minuti</string>
+    <plurals name="setup_hours">
+        <item quantity="one">%1$d ora</item>
+        <item quantity="many">%1$d ore</item>
+        <item quantity="other">%1$d ore</item>
+    </plurals>
+    <string name="setup_today">oggi</string>
+    <string name="setup_yesterday">ieri</string>
+    <string name="setup_cannot_open">Questo telefono non apre la schermata giusta. Cercala nelle impostazioni di Android.</string>
+    <string name="setup_open_app_details">Apri dettagli app</string>
+    <string name="setup_open_settings">Apri impostazioni</string>
+
+    <!-- Benvenuto -->
+    <string name="setup_welcome_title">Prepara il telefono</string>
+    <string name="setup_welcome_what">SeniorCare avvisa quando la batteria è scarica o la suoneria è spenta, fa suonare le chiamate dei familiari e mostra una schermata semplice con un tasto SOS.</string>
+    <string name="setup_welcome_not">Non è un dispositivo di emergenza. Se il telefono è spento o senza rete, l\'SOS non parte. Per i soccorsi si chiama il 112.</string>
+    <string name="setup_owner_name">Nome di chi userà il telefono</string>
+    <string name="setup_owner_name_hint">Compare negli SMS ai familiari. Per esempio: Rosa</string>
+    <string name="setup_welcome_consent">Ne ho parlato con la persona che userà il telefono ed è d\'accordo.</string>
+
+    <string name="setup_welcome_missing">Per proseguire scrivi il nome e spunta la casella.</string>
+
+    <!-- Persone -->
+    <string name="setup_people_title">Persone</string>
+    <string name="setup_people_intro">Scegli chi compare sulla schermata principale. I familiari di riferimento ricevono gli SMS di avviso e le loro chiamate suonano sempre.</string>
+    <string name="setup_people_none">Serve almeno un familiare di riferimento: senza, nessuno riceve gli avvisi.</string>
+    <string name="setup_people_pick">Scegli dalla rubrica</string>
+    <string name="setup_people_add">Scrivi a mano</string>
+    <string name="setup_people_pick_failed">Non riesco a leggere la rubrica. Scrivi il numero a mano.</string>
+    <string name="setup_people_new">Nuova persona</string>
+    <string name="setup_people_edit">Modifica persona</string>
+    <string name="setup_people_name">Nome</string>
+    <string name="setup_people_name_missing">Scrivi un nome</string>
+    <string name="setup_people_phone">Numero di telefono</string>
+    <string name="setup_people_phone_invalid">Controlla il numero: non sembra completo</string>
+    <string name="setup_people_phone_duplicate">Questo numero è già nell\'elenco</string>
+    <string name="setup_people_landline">Sembra un telefono fisso: gli SMS di avviso non arriveranno. Meglio un cellulare.</string>
+    <string name="setup_people_caregiver">Familiare di riferimento</string>
+    <string name="setup_people_caregiver_text">Riceve gli SMS di avviso e le sue chiamate suonano sempre.</string>
+    <string name="setup_people_sos">Chiamato con l\'SOS</string>
+    <string name="setup_people_photo_text">Con una foto la persona si riconosce subito.</string>
+    <string name="setup_people_photo_pick">Scegli una foto</string>
+    <string name="setup_people_photo_remove">Togli la foto</string>
+    <string name="setup_people_up">Sposta su %1$s</string>
+    <string name="setup_people_down">Sposta giù %1$s</string>
+    <string name="setup_people_delete_title">Eliminare %1$s?</string>
+    <string name="setup_people_delete_text">Sparirà da SeniorCare. Nella rubrica del telefono non cambia nulla.</string>
+
+    <!-- Autorizzazioni -->
+    <string name="setup_perm_title">Autorizzazioni</string>
+    <string name="setup_perm_intro">Tocca ogni pulsante e accetta quello che chiede Android. Quando torni qui, lo stato si aggiorna.</string>
+    <string name="setup_perm_required">Necessarie</string>
+    <string name="setup_perm_advised">Consigliate</string>
+    <string name="setup_perm_granted">Concessa</string>
+    <string name="setup_perm_allow">Consenti</string>
+    <string name="setup_perm_blocked">Android non mostra più la richiesta. Apri le impostazioni dell\'app, poi \"Autorizzazioni\".</string>
+    <string name="setup_perm_all">Tutte concesse</string>
+    <plurals name="setup_perm_missing">
+        <item quantity="one">Ne manca %1$d</item>
+        <item quantity="many">Ne mancano %1$d</item>
+        <item quantity="other">Ne mancano %1$d</item>
+    </plurals>
+    <string name="setup_perm_skip_title">Mancano autorizzazioni necessarie</string>
+    <string name="setup_perm_skip">Continua lo stesso</string>
+    <string name="setup_perm_return">Torna indietro</string>
+
+    <string name="setup_perm_notifications">Notifiche</string>
+    <string name="setup_perm_notifications_why">Per mostrare gli avvisi e far vedere che l\'app è attiva.</string>
+    <string name="setup_perm_notifications_without">Senza notifiche alcuni avvisi non si vedono.</string>
+    <string name="setup_perm_contacts">Contatti</string>
+    <string name="setup_perm_contacts_why">Per riconoscere le chiamate di chi è salvato in rubrica.</string>
+    <string name="setup_perm_contacts_without">Senza contatti, le chiamate dei familiari in rubrica possono non suonare.</string>
+    <string name="setup_perm_phone">Telefono</string>
+    <string name="setup_perm_phone_why">Per chiamare con un tocco e con l\'SOS.</string>
+    <string name="setup_perm_phone_without">Senza telefono, l\'SOS non chiama da solo: apre solo il tastierino.</string>
+    <string name="setup_perm_sms">SMS</string>
+    <string name="setup_perm_sms_why">Per avvisare i familiari. L\'app non legge i messaggi.</string>
+    <string name="setup_perm_sms_without">Senza SMS i familiari non ricevono nessun avviso.</string>
+    <string name="setup_perm_screening">Filtro chiamate</string>
+    <string name="setup_perm_screening_why">Per sapere chi chiama e alzare la suoneria quando è un familiare.</string>
+    <string name="setup_perm_screening_without">Senza filtro, i familiari non suonano sempre e gli sconosciuti non si possono bloccare.</string>
+    <string name="setup_perm_overlay">Mostra sopra altre app</string>
+    <string name="setup_perm_overlay_why">Per far comparire gli avvisi mentre si usa altro. Cerca SeniorCare nell\'elenco e attivalo.</string>
+    <string name="setup_perm_overlay_without">Senza \"Mostra sopra altre app\", gli avvisi a schermo intero possono restare nascosti.</string>
+    <string name="setup_perm_fullscreen">Notifiche a schermo intero</string>
+    <string name="setup_perm_fullscreen_why">In alternativa a \"Mostra sopra altre app\": apre gli avvisi quando lo schermo è bloccato.</string>
+    <string name="setup_perm_fullscreen_without">Senza notifiche a schermo intero, col telefono bloccato si vede solo una notifica.</string>
+    <string name="setup_perm_dnd">Accesso a Non disturbare</string>
+    <string name="setup_perm_dnd_why">Per riaccendere la suoneria quando il telefono è in silenzioso. Cerca SeniorCare nell\'elenco.</string>
+    <string name="setup_perm_dnd_without">Senza accesso a Non disturbare, un telefono in silenzioso può restare muto anche per i familiari.</string>
+    <string name="setup_perm_battery">Uso della batteria senza limiti</string>
+    <string name="setup_perm_battery_why">Per restare attiva anche quando il telefono non viene usato.</string>
+    <string name="setup_perm_battery_without">Con i limiti di batteria, dopo qualche ora Android può fermare i controlli.</string>
+    <string name="setup_perm_location">Posizione</string>
+    <string name="setup_perm_location_why">Solo per l\'SOS: la posizione parte con l\'SMS quando si preme il tasto.</string>
+    <string name="setup_perm_location_without">Senza posizione, l\'SMS dell\'SOS non dice dove si trova la persona.</string>
+
+    <string name="setup_restricted">Android può bloccare SMS e \"Mostra sopra altre app\" perché SeniorCare non arriva dal Play Store. Per sbloccarle: apri i dettagli dell\'app, tocca il menu ⋮ in alto a destra e scegli \"Consenti impostazioni con limitazioni\". Poi torna qui e riprova. Se la voce non c\'è, prova prima a concedere l\'autorizzazione.</string>
+    <string name="setup_vendor_xiaomi">I telefoni Xiaomi, Redmi e Poco chiudono spesso le app. Nei dettagli dell\'app attiva \"Avvio automatico\" e in \"Risparmio batteria\" scegli \"Nessuna restrizione\".</string>
+    <string name="setup_vendor_huawei">I telefoni Huawei e Honor chiudono spesso le app. Nelle impostazioni cerca \"Avvio app\", passa SeniorCare a gestione manuale e attiva tutte le voci.</string>
+    <string name="setup_vendor_oppo">Questo telefono può chiudere le app per risparmiare batteria. Nei dettagli dell\'app, alla voce batteria, consenti l\'avvio automatico e l\'attività in background.</string>
+    <string name="setup_vendor_samsung">I telefoni Samsung possono sospendere le app poco usate. Nei dettagli dell\'app tocca \"Batteria\" e scegli \"Senza restrizioni\".</string>
+
+    <!-- Non disturbare -->
+    <string name="setup_dnd_title">Non disturbare</string>
+    <string name="setup_dnd_intro">Se \"Non disturbare\" si accende per sbaglio, il telefono tace. Android non permette all\'app di spegnerlo, ma puoi far passare comunque i familiari.</string>
+    <string name="setup_dnd_step_favourites">1. Metti i familiari tra i preferiti</string>
+    <string name="setup_dnd_favourites_text">In rubrica apri il contatto e tocca la stella.</string>
+    <string name="setup_dnd_favourite_yes">%1$s è tra i preferiti</string>
+    <string name="setup_dnd_favourite_no">%1$s non è tra i preferiti</string>
+    <string name="setup_dnd_favourite_absent">%1$s non è in rubrica: salva prima il numero</string>
+    <string name="setup_dnd_favourite_unknown">%1$s: controlla che abbia la stella</string>
+    <string name="setup_dnd_open_contacts">Apri la rubrica</string>
+    <string name="setup_dnd_step_calls">2. Consenti le loro chiamate</string>
+    <string name="setup_dnd_calls_text">Nelle impostazioni di Non disturbare cerca \"Chiamate\" o \"Persone\" e scegli \"Contatti preferiti\". Lascia consentite anche le sveglie.</string>
+    <string name="setup_dnd_calls_yes">Le chiamate consentite passano anche con Non disturbare</string>
+    <string name="setup_dnd_calls_no">Con Non disturbare acceso non passa nessuna chiamata</string>
+    <string name="setup_dnd_alarms_yes">Le sveglie sono consentite</string>
+    <string name="setup_dnd_alarms_no">Le sveglie non sono consentite</string>
+    <string name="setup_dnd_unknown">Non posso controllare Non disturbare: verifica tu che le chiamate dei preferiti siano consentite</string>
+    <string name="setup_dnd_open">Apri Non disturbare</string>
+
+    <!-- PIN -->
+    <string name="setup_pin_title">Scegli un PIN</string>
+    <string name="setup_pin_change">Cambia PIN</string>
+    <string name="setup_pin_intro">Il PIN protegge queste impostazioni da modifiche fatte per sbaglio. Usa da 4 a 6 cifre.</string>
+    <string name="setup_pin_already">Hai già scelto un PIN. Lascia vuoto per tenerlo.</string>
+    <string name="setup_pin_new">Nuovo PIN</string>
+    <string name="setup_pin_repeat">Ripeti il PIN</string>
+    <string name="setup_pin_label">PIN</string>
+    <string name="setup_pin_show">Mostra il PIN</string>
+    <string name="setup_pin_hide">Nascondi il PIN</string>
+    <string name="setup_pin_length">Servono da 4 a 6 cifre</string>
+    <string name="setup_pin_different">I due PIN sono diversi</string>
+    <string name="setup_pin_note">Annotalo in un posto sicuro. Se lo dimentichi non si può recuperare: bisogna rifare la configurazione.</string>
+    <string name="setup_pin_ask">Scrivi il PIN scelto durante la configurazione.</string>
+    <string name="setup_pin_enter">Entra</string>
+    <string name="setup_pin_wrong">PIN sbagliato. Riprova.</string>
+    <string name="setup_pin_wait">Troppi errori. Riprova tra %1$s.</string>
+    <string name="setup_pin_forgotten">PIN dimenticato?</string>
+    <string name="setup_pin_forgotten_text">Il PIN non si può recuperare. Nelle impostazioni di Android apri App, SeniorCare, Spazio di archiviazione e tocca \"Cancella dati\". Si cancellano anche persone e scelte: dovrai rifare la configurazione.</string>
+
+    <!-- Riepilogo -->
+    <string name="setup_summary_title">Riepilogo</string>
+    <string name="setup_summary_ready">Pronto</string>
+    <string name="setup_summary_missing">Da completare</string>
+    <string name="setup_summary_people">Avvisi a: %1$s</string>
+    <string name="setup_summary_sos">L\'SOS chiama %1$s</string>
+    <string name="setup_summary_pin">PIN impostato</string>
+    <string name="setup_summary_later">Puoi attivare l\'app adesso e completare il resto più tardi, dalle impostazioni.</string>
+    <string name="setup_activate">Attiva</string>
+
+    <!-- Impostazioni -->
+    <string name="setup_settings_title">Impostazioni</string>
+
+    <string name="setup_battery_title">Batteria</string>
+    <string name="setup_battery_summary">Avviso al %1$d%%, SMS al %2$d%%</string>
+    <string name="setup_battery_enabled">Avvisi di batteria scarica</string>
+    <string name="setup_battery_enabled_text">Partono solo se il telefono non è in carica.</string>
+    <string name="setup_battery_low">Avvisa chi usa il telefono al</string>
+    <string name="setup_battery_low_text">Compare un avviso a tutto schermo con suono.</string>
+    <string name="setup_battery_critical">Avvisa i familiari al</string>
+    <string name="setup_battery_critical_text">Parte un SMS ai familiari di riferimento.</string>
+
+    <string name="setup_ringer_title">Suoneria</string>
+    <string name="setup_ringer_summary">I familiari suonano sempre</string>
+    <string name="setup_ringer_always">I familiari suonano sempre</string>
+    <string name="setup_ringer_always_text">Se la suoneria è spenta, si alza quando chiama un familiare. Poi torna com\'era.</string>
+    <string name="setup_ringer_volume">Volume per i familiari</string>
+    <string name="setup_ringer_reminder">Promemoria suoneria spenta</string>
+    <string name="setup_ringer_reminder_text">Un avviso invita a riaccenderla.</string>
+    <string name="setup_ringer_restore">Riaccendi da sola</string>
+    <string name="setup_ringer_restore_text">Dopo il tempo scelto l\'app riaccende la suoneria.</string>
+    <string name="setup_ringer_minutes">Dopo quanto tempo</string>
+
+    <string name="setup_unknown_title">Chiamate da sconosciuti</string>
+    <string name="setup_unknown_intro">Sono sconosciuti i numeri che non hai inserito in SeniorCare e che non sono in rubrica.</string>
+    <string name="setup_unknown_allow">Suonano</string>
+    <string name="setup_unknown_allow_text">Il telefono squilla come sempre.</string>
+    <string name="setup_unknown_silence">Non suonano</string>
+    <string name="setup_unknown_silence_text">Il telefono resta muto, ma la chiamata si trova tra le perse.</string>
+    <string name="setup_unknown_block">Vengono rifiutate</string>
+    <string name="setup_unknown_block_text">Chi chiama sente cadere la linea. Il numero resta nel registro.</string>
+    <string name="setup_unknown_warning">Attenzione: anche ospedali, medici e corrieri chiamano spesso da numeri sconosciuti. Salva in rubrica quelli importanti.</string>
+    <string name="setup_unknown_sos">Per un\'ora dopo un SOS suonano tutti, così i soccorsi possono richiamare.</string>
+
+    <string name="setup_internet_title">Internet</string>
+    <string name="setup_internet_enabled">Avvisa se il telefono è scollegato</string>
+    <string name="setup_internet_text">Compare un avviso se internet è spento o c\'è la modalità aereo. Android non permette all\'app di riaccenderli: un pulsante apre la schermata giusta.</string>
+
+    <string name="setup_inactivity_title">Controllo inattività</string>
+    <string name="setup_inactivity_intro">Se di giorno il telefono non viene usato per molte ore, compare la domanda \"Tutto bene?\". Se nessuno risponde, parte un SMS ai familiari.</string>
+    <string name="setup_inactivity_honest">L\'SMS dice che il telefono non è usato e da quante ore. Non contiene la posizione né cosa è stato fatto. La persona deve sapere che questo controllo è attivo. Non sostituisce una telefonata: il telefono può essere solo rimasto in un cassetto.</string>
+    <string name="setup_inactivity_enabled">Attiva il controllo</string>
+    <string name="setup_inactivity_consent">Accendilo solo se la persona lo sa ed è d\'accordo.</string>
+    <string name="setup_inactivity_hours">Chiedi dopo</string>
+    <string name="setup_day_title">Orario del giorno</string>
+    <string name="setup_day_text">Fuori da questo orario gli avvisi non urgenti restano in silenzio.</string>
+    <string name="setup_day_start">Inizio</string>
+    <string name="setup_day_end">Fine</string>
+
+    <string name="setup_sms_title">SMS ai familiari</string>
+    <string name="setup_sms_enabled">Invia SMS di avviso</string>
+    <string name="setup_sms_cost">Partono da questo telefono e si pagano secondo il suo piano tariffario.</string>
+    <string name="setup_sms_examples">Esempi di messaggi</string>
+    <string name="setup_sms_example_battery">SeniorCare - %1$s: batteria del telefono al %2$d%% e non in carica. Potrebbe spegnersi a breve.</string>
+    <string name="setup_sms_example_sos">SeniorCare - %1$s: RICHIESTA DI AIUTO. È stato premuto SOS sul telefono. Chiama subito.</string>
+    <string name="setup_sms_example_inactivity">SeniorCare - %1$s: telefono non usato da circa %2$d ore e nessuna risposta a \"Tutto bene?\". Prova a chiamare.</string>
+    <string name="setup_sms_test">Invia SMS di prova</string>
+    <string name="setup_sms_test_title">Inviare un SMS di prova?</string>
+    <string name="setup_sms_test_confirm">Destinatari: %1$s\n\nTesto: %2$s\n\nIl costo dipende dal piano tariffario.</string>
+    <string name="setup_sms_test_body">SeniorCare - %1$s: questo è un SMS di prova. Va tutto bene, non serve fare nulla.</string>
+    <string name="setup_sms_test_sent">SMS di prova in partenza. Chiedi ai familiari se è arrivato.</string>
+    <string name="setup_sms_test_failed">SMS di prova non inviato. Controlla la SIM e il credito.</string>
+    <string name="setup_sms_test_denied">Manca l\'autorizzazione per gli SMS. Concedila in \"Autorizzazioni\".</string>
+    <string name="setup_sms_test_logged">SMS di prova: invio ai familiari richiesto</string>
+
+    <string name="setup_voice_title">Voce negli avvisi</string>
+    <string name="setup_voice_enabled">Leggi gli avvisi a voce</string>
+    <string name="setup_voice_text">Il telefono legge ad alta voce l\'avviso sullo schermo.</string>
+
+    <string name="setup_try_title">Prova gli avvisi</string>
+    <string name="setup_try_text">Guarda cosa vedrà la persona. Mostrale questi avvisi, così li riconosce.</string>
+    <string name="setup_try_battery_low">Batteria scarica</string>
+    <string name="setup_try_battery_critical">Batteria quasi finita</string>
+    <string name="setup_try_ringer">Suoneria spenta</string>
+    <string name="setup_try_airplane">Modalità aereo</string>
+    <string name="setup_try_check_in">Tutto bene?</string>
+
+    <string name="setup_diary_title">Diario</string>
+    <string name="setup_diary_intro">Cosa ha fatto SeniorCare. Resta solo su questo telefono.</string>
+    <string name="setup_diary_empty">Ancora niente da mostrare.</string>
+    <string name="setup_event_call">Chiamata</string>
+    <string name="setup_event_sos">SOS</string>
+    <string name="setup_event_error">Problema</string>
+</resources>
