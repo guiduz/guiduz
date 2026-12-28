@@ -26,6 +26,9 @@ interface PhoneMonitor {
 enum class SosResult {
     CALLING,
 
+    /** Senza il permesso di chiamare: aperto il tastierino col numero del familiare. */
+    DIALER_CONTACT,
+
     /** Nessun familiare configurato: aperto il tastierino con 112, da confermare col tasto verde. */
     DIALER_112,
     FAILED,

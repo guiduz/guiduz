@@ -88,7 +88,8 @@ class AlertActivity : ComponentActivity() {
             // Il valore diretto: quello osservato arriva un attimo dopo che l'SOS è partito.
             if (kind == null && SosSession.shared.phase.value == SosPhase.Idle) finish()
             // Il tastierino non si vede sopra il blocco schermo.
-            if (sos == SosPhase.Done(SosResult.DIALER_112)) unlock()
+            val result = (sos as? SosPhase.Done)?.result
+            if (result == SosResult.DIALER_112 || result == SosResult.DIALER_CONTACT) unlock()
         }
         LaunchedEffect(kind, soundRequest, settings == null, sos == SosPhase.Idle) {
             val current = settings

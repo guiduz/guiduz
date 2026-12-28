@@ -160,9 +160,12 @@ fun ActiveSosScreen(phase: SosPhase, contactName: String?) {
     val context = LocalContext.current
     LaunchedEffect(phase) {
         // Il tastierino copre la nostra schermata: solo un Toast resta visibile sopra.
-        if (phase == SosPhase.Done(SosResult.DIALER_112)) {
-            Toast.makeText(context.applicationContext, R.string.home_sos_dialer, Toast.LENGTH_LONG).show()
+        val hint = when ((phase as? SosPhase.Done)?.result) {
+            SosResult.DIALER_112 -> context.getString(R.string.home_sos_dialer)
+            SosResult.DIALER_CONTACT -> context.getString(R.string.home_sos_dialer_contact, contactName.orEmpty())
+            else -> return@LaunchedEffect
         }
+        Toast.makeText(context.applicationContext, hint, Toast.LENGTH_LONG).show()
     }
     SosScreen(
         phase, contactName,

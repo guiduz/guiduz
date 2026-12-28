@@ -38,6 +38,7 @@
     <string name="log_call_error">Filtro chiamate non riuscito: la chiamata è passata normalmente</string>
     <string name="log_sos">SOS premuto: chiamata a %1$s</string>
     <string name="log_sos_call_failed">SOS premuto: chiamata a %1$s non riuscita</string>
+    <string name="log_sos_dialer">SOS: aperto il tastierino per %1$s, manca il permesso di chiamare</string>
     <string name="log_sos_no_contact">SOS premuto: nessun contatto, aperto il tastierino con 112</string>
     <string name="log_sos_no_location">SOS: posizione non disponibile</string>
     <string name="log_sms_sent">SMS inviato a %1$s</string>

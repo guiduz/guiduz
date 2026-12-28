@@ -128,6 +128,7 @@ fun SosScreen(
             null -> stringResource(R.string.home_sos_progress)
             SosResult.CALLING -> contactName?.let { stringResource(R.string.home_sos_calling, it) }
                 ?: stringResource(R.string.home_sos_calling_nobody)
+            SosResult.DIALER_CONTACT -> stringResource(R.string.home_sos_dialer_contact, contactName.orEmpty())
             SosResult.DIALER_112 -> stringResource(R.string.home_sos_dialer)
             SosResult.FAILED -> stringResource(R.string.home_sos_failed)
         },
@@ -135,6 +136,7 @@ fun SosScreen(
             when (result) {
                 null -> R.string.home_sos_progress_body
                 SosResult.CALLING -> R.string.home_sos_calling_body
+                SosResult.DIALER_CONTACT -> R.string.home_sos_dialer_contact_body
                 SosResult.DIALER_112 -> R.string.home_sos_dialer_body
                 SosResult.FAILED -> R.string.home_sos_failed_body
             },
@@ -147,7 +149,7 @@ fun SosScreen(
             null -> Unit
             SosResult.CALLING -> close()
             SosResult.DIALER_112 -> { open112(true); close() }
-            SosResult.FAILED -> {
+            SosResult.DIALER_CONTACT, SosResult.FAILED -> {
                 BigButton(
                     stringResource(R.string.home_sos_retry), Icons.Filled.Refresh, onRetry,
                     color = Color.White, contentColor = SeniorColors.Danger,

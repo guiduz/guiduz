@@ -74,6 +74,8 @@
     <string name="home_sos_calling_nobody">Sto chiamando</string>
     <string name="home_sos_calling_body">Resta vicino al telefono e parla.</string>
     <string name="home_sos_dialer">Premi il tasto verde per chiamare il 112</string>
+    <string name="home_sos_dialer_contact">Premi il tasto verde per chiamare %1$s</string>
+    <string name="home_sos_dialer_contact_body">Se non vedi il tasto verde, riprova.</string>
     <string name="home_sos_dialer_body">Se non vedi il tasto verde, tocca qui sotto.</string>
     <string name="home_sos_open_112">Apri il 112</string>
     <string name="home_sos_failed">Non riesco a chiamare</string>

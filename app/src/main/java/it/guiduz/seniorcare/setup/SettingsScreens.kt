@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -42,6 +43,7 @@ import it.guiduz.seniorcare.core.AppSettings
 import it.guiduz.seniorcare.core.EventType
 import it.guiduz.seniorcare.core.LoggedEvent
 import it.guiduz.seniorcare.core.UnknownCallerPolicy
+import it.guiduz.seniorcare.guard.SmsTexts
 import java.time.ZoneId
 
 typealias Update = ((AppSettings) -> AppSettings) -> Unit
@@ -246,12 +248,12 @@ fun ColumnScope.SmsSection(settings: AppSettings, update: Update, testResult: St
     }
     PaperCard {
         SubTitle(R.string.setup_sms_examples)
-        val name = settings.ownerName
-        Body(stringResource(R.string.setup_sms_example_battery, name, settings.batteryCriticalPercent))
+        val texts = SmsTexts(LocalContext.current, settings)
+        Body(texts.battery(settings.batteryCriticalPercent))
         HorizontalDivider()
-        Body(stringResource(R.string.setup_sms_example_sos, name))
+        Body(texts.sos())
         HorizontalDivider()
-        Body(stringResource(R.string.setup_sms_example_inactivity, name, settings.inactivityHours))
+        Body(texts.inactivity(settings.inactivityHours.toLong()))
     }
     SecondaryButton(
         R.string.setup_sms_test, Icons.Filled.Sms,

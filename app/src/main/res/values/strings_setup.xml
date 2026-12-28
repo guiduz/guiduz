@@ -217,9 +217,6 @@
     <string name="setup_sms_enabled">Invia SMS di avviso</string>
     <string name="setup_sms_cost">Partono da questo telefono e si pagano secondo il suo piano tariffario.</string>
     <string name="setup_sms_examples">Esempi di messaggi</string>
-    <string name="setup_sms_example_battery">SeniorCare - %1$s: batteria del telefono al %2$d%% e non in carica. Potrebbe spegnersi a breve.</string>
-    <string name="setup_sms_example_sos">SeniorCare - %1$s: RICHIESTA DI AIUTO. È stato premuto SOS sul telefono. Chiama subito.</string>
-    <string name="setup_sms_example_inactivity">SeniorCare - %1$s: telefono non usato da circa %2$d ore e nessuna risposta a \"Tutto bene?\". Prova a chiamare.</string>
     <string name="setup_sms_test">Invia SMS di prova</string>
     <string name="setup_sms_test_title">Inviare un SMS di prova?</string>
     <string name="setup_sms_test_confirm">Destinatari: %1$s\n\nTesto: %2$s\n\nIl costo dipende dal piano tariffario.</string>

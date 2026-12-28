@@ -120,23 +120,35 @@ class AndroidPhoneActions(private val container: AppContainer) : PhoneActions {
                 GuardianService.endLocating(context)
             }
         }
-        val started = call(contact.phone, speaker = true)
+        val result = when {
+            placeCall(contact.phone, speaker = true) -> SosResult.CALLING
+            dial(contact.phone) -> SosResult.DIALER_CONTACT
+            else -> SosResult.FAILED
+        }
         guardian.log(
-            EventType.SOS, if (started) R.string.log_sos else R.string.log_sos_call_failed, contact.name,
+            EventType.SOS,
+            when (result) {
+                SosResult.CALLING -> R.string.log_sos
+                SosResult.DIALER_CONTACT -> R.string.log_sos_dialer
+                else -> R.string.log_sos_call_failed
+            },
+            contact.name,
         )
-        return if (started) SosResult.CALLING else SosResult.FAILED
+        return result
     }
 
+    override fun call(number: String, speaker: Boolean) = placeCall(number, speaker) || dial(number)
+
     @SuppressLint("MissingPermission") // controllato con hasPermission
-    override fun call(number: String, speaker: Boolean): Boolean {
-        if (isEmergency(number) || !context.hasPermission(Manifest.permission.CALL_PHONE)) return dial(number)
+    private fun placeCall(number: String, speaker: Boolean): Boolean {
+        if (isEmergency(number) || !context.hasPermission(Manifest.permission.CALL_PHONE)) return false
         return try {
             val extras = Bundle().apply { putBoolean(TelecomManager.EXTRA_START_CALL_WITH_SPEAKERPHONE, speaker) }
             context.getSystemService(TelecomManager::class.java).placeCall(telUri(number), extras)
             true
         } catch (e: RuntimeException) {
             Log.w(TAG, "Chiamata diretta non riuscita", e)
-            dial(number)
+            false
         }
     }
 
