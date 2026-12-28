@@ -10,10 +10,13 @@ import java.util.Locale
 
 enum class BatteryState { OK, LOW, CRITICAL, CHARGING }
 
+/** "Da caricare" compare un po' prima dell'avviso, quando c'è ancora tempo. */
+private const val EARLY_WARNING_PERCENT = 10
+
 fun batteryState(status: PhoneStatus, settings: AppSettings) = when {
     status.charging -> BatteryState.CHARGING
     status.batteryPercent <= settings.batteryCriticalPercent -> BatteryState.CRITICAL
-    status.batteryPercent <= settings.batteryLowPercent -> BatteryState.LOW
+    status.batteryPercent <= settings.batteryLowPercent + EARLY_WARNING_PERCENT -> BatteryState.LOW
     else -> BatteryState.OK
 }
 
@@ -53,6 +56,9 @@ data class HomeUiState(
     val voiceAvailable: Boolean = false,
 )
 
+/** In [preview] il familiare sta solo provando l'avviso: nessun pulsante deve avere effetti veri. */
+data class QueuedAlert(val kind: AlertKind, val preview: Boolean = false)
+
 /** Avvisi in attesa: uno nuovo non deve cancellare un "Tutto bene?" ancora senza risposta. */
 object AlertQueue {
     private val priority = listOf(
@@ -60,14 +66,21 @@ object AlertQueue {
         AlertKind.RINGER_OFF, AlertKind.BATTERY_LOW,
     )
 
-    fun add(queue: List<AlertKind>, kind: AlertKind): List<AlertKind> {
-        val all = (queue + kind).distinct().sortedBy(priority::indexOf)
-        return if (AlertKind.BATTERY_CRITICAL in all) all - AlertKind.BATTERY_LOW else all
+    fun add(queue: List<QueuedAlert>, alert: QueuedAlert): List<QueuedAlert> {
+        val real = queue.filterNot { it.preview }
+        // La prova è stata chiesta adesso e va davanti; un avviso vero invece la interrompe.
+        if (alert.preview) return listOf(alert) + real
+        val all = (real + alert).distinct().sortedBy { priority.indexOf(it.kind) }
+        return if (all.any { it.kind == AlertKind.BATTERY_CRITICAL }) {
+            all.filterNot { it.kind == AlertKind.BATTERY_LOW }
+        } else all
     }
 
-    fun unresolved(queue: List<AlertKind>, status: PhoneStatus) = queue.filterNot {
-        when (it) {
-            AlertKind.BATTERY_LOW, AlertKind.BATTERY_CRITICAL -> status.charging
+    fun unresolved(queue: List<QueuedAlert>, status: PhoneStatus, settings: AppSettings) = queue.filterNot {
+        !it.preview && when (it.kind) {
+            // La percentuale serve per chi ha caricato e staccato il telefono con l'avviso lasciato aperto.
+            AlertKind.BATTERY_LOW, AlertKind.BATTERY_CRITICAL ->
+                status.charging || status.batteryPercent > settings.batteryLowPercent
             AlertKind.RINGER_OFF -> status.ringerAudible
             AlertKind.AIRPLANE_MODE -> !status.airplaneMode
             AlertKind.CHECK_IN -> false

@@ -57,6 +57,7 @@
 
         <activity
             android:name=".home.AlertActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleInstance"

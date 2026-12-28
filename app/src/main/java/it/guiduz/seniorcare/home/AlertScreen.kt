@@ -1,6 +1,8 @@
 package it.guiduz.seniorcare.home
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AirplanemodeActive
 import androidx.compose.material.icons.filled.BatteryAlert
@@ -10,7 +12,11 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Sos
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -32,7 +38,13 @@ fun alertText(kind: AlertKind) = when (kind) {
 
 /** [onMain] è il rimedio (o "Sto bene"), [onHelp] solo per CHECK_IN. */
 @Composable
-fun AlertScreen(kind: AlertKind, onMain: () -> Unit, onHelp: () -> Unit, onDismiss: () -> Unit) {
+fun AlertScreen(
+    kind: AlertKind,
+    onMain: () -> Unit,
+    onHelp: () -> Unit,
+    onDismiss: () -> Unit,
+    preview: Boolean = false,
+) {
     val background = when (kind) {
         AlertKind.BATTERY_CRITICAL -> SeniorColors.Danger
         AlertKind.CHECK_IN -> SeniorColors.Paper
@@ -44,7 +56,10 @@ fun AlertScreen(kind: AlertKind, onMain: () -> Unit, onHelp: () -> Unit, onDismi
         body = stringResource(text.body),
         background = background,
         contentColor = if (kind == AlertKind.BATTERY_CRITICAL) Color.White else SeniorColors.Ink,
-        figure = { PromptIcon(alertIcon(kind)) },
+        figure = {
+            if (preview) PreviewLabel()
+            PromptIcon(alertIcon(kind))
+        },
     ) {
         when (kind) {
             AlertKind.BATTERY_CRITICAL -> BigButton(
@@ -72,6 +87,17 @@ fun AlertScreen(kind: AlertKind, onMain: () -> Unit, onHelp: () -> Unit, onDismi
             }
         }
     }
+}
+
+@Composable
+private fun PreviewLabel() = Surface(
+    shape = RoundedCornerShape(12.dp), color = SeniorColors.Primary, contentColor = Color.White,
+) {
+    Text(
+        stringResource(R.string.alert_preview),
+        Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+        style = MaterialTheme.typography.headlineMedium,
+    )
 }
 
 @Composable

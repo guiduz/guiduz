@@ -1,5 +1,6 @@
 package it.guiduz.seniorcare.home
 
+import android.os.SystemClock
 import it.guiduz.seniorcare.core.SosResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -12,14 +13,16 @@ import kotlinx.coroutines.withTimeoutOrNull
 sealed interface SosPhase {
     data object Idle : SosPhase
     data object InProgress : SosPhase
-    data class Done(val result: SosResult) : SosPhase
+    
+    /** [at] distingue due SOS con lo stesso esito: il timer del primo non deve chiudere il secondo. */
+    data class Done(val result: SosResult, val at: Long = 0) : SosPhase
 }
 
 /**
  * Un solo SOS alla volta. Vive fuori dalle Activity: una rotazione, o Home e avviso aperti
  * insieme, non devono interromperlo né farlo partire due volte.
  */
-class SosSession {
+class SosSession(private val now: () -> Long = SystemClock::elapsedRealtime) {
     private val state = MutableStateFlow<SosPhase>(SosPhase.Idle)
     val phase: StateFlow<SosPhase> = state
 
@@ -29,12 +32,11 @@ class SosSession {
         scope.launch {
             // Se tarda troppo si offre il 112, senza però annullare gli SMS ancora in partenza.
             val call = scope.async { runCatching { trigger() }.getOrDefault(SosResult.FAILED) }
-            val done = SosPhase.Done(withTimeoutOrNull(TIMEOUT_MS) { call.await() } ?: SosResult.FAILED)
+            val result = withTimeoutOrNull(TIMEOUT_MS) { call.await() } ?: SosResult.FAILED
+            val done = SosPhase.Done(result, now())
             state.value = done
-            if (done.result == SosResult.CALLING) {
-                delay(CALLING_VISIBLE_MS)
-                state.compareAndSet(done, SosPhase.Idle)
-            }
+            delay(VISIBLE_MS)
+            state.compareAndSet(done, SosPhase.Idle)
         }
     }
 
@@ -43,9 +45,16 @@ class SosSession {
         if (now is SosPhase.Done) state.compareAndSet(now, SosPhase.Idle)
     }
 
+    /** Il timer si ferma quando il telefono dorme: al risveglio l'esito può essere vecchio di ore. */
+    fun dismissStale() {
+        val done = state.value as? SosPhase.Done ?: return
+        if (now() - done.at >= STALE_MS) state.compareAndSet(done, SosPhase.Idle)
+    }
+
     companion object {
         val shared = SosSession()
         const val TIMEOUT_MS = 30_000L
-        const val CALLING_VISIBLE_MS = 60_000L
+        const val VISIBLE_MS = 180_000L
+        const val STALE_MS = 60_000L
     }
 }

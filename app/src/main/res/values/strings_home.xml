@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Intestazione -->
-    <string name="home_battery_ok">Batteria carica</string>
+    <string name="home_battery_ok">Batteria a posto</string>
     <string name="home_battery_low">Da caricare</string>
     <string name="home_battery_critical">Quasi scarica</string>
     <string name="home_battery_charging">In carica</string>
@@ -72,7 +72,8 @@
     <string name="home_sos_progress_body">Aspetta un momento.</string>
     <string name="home_sos_calling">Sto chiamando %1$s</string>
     <string name="home_sos_calling_nobody">Sto chiamando</string>
-    <string name="home_sos_calling_body">Resta vicino al telefono e parla.</string>
+    <string name="home_sos_calling_body">Se non risponde nessuno, riprova.</string>
+    <string name="home_sos_call_ongoing">La telefonata è già partita. Aspetta e parla.</string>
     <string name="home_sos_dialer">Premi il tasto verde per chiamare il 112</string>
     <string name="home_sos_dialer_contact">Premi il tasto verde per chiamare %1$s</string>
     <string name="home_sos_dialer_contact_body">Se non vedi il tasto verde, riprova.</string>
@@ -96,5 +97,6 @@
     <string name="alert_check_in_body">Non usi il telefono da un po\'.</string>
     <string name="alert_check_in_ok">Sto bene</string>
     <string name="alert_check_in_help">Ho bisogno di aiuto</string>
+    <string name="alert_preview">Prova</string>
     <string name="alert_not_now">Non ora</string>
 </resources>

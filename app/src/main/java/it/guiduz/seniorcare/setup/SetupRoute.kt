@@ -167,6 +167,6 @@ private fun ColumnScope.TryRoute() {
     val beforeLeaving = LocalBeforeLeaving.current
     TrySection { kind ->
         beforeLeaving()
-        context.openFirst(AlertActivity.intent(context, kind))
+        context.openFirst(AlertActivity.intent(context, kind, preview = true))
     }
 }
