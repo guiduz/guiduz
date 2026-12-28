@@ -12,6 +12,7 @@ import it.guiduz.seniorcare.core.PhoneMonitor
 import it.guiduz.seniorcare.core.SettingsRepository
 import it.guiduz.seniorcare.guard.AndroidPhoneActions
 import it.guiduz.seniorcare.guard.AndroidPhoneMonitor
+import it.guiduz.seniorcare.guard.Guardian
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -29,6 +30,7 @@ class AppContainer(val context: Context) {
     )
     val phoneMonitor: PhoneMonitor by lazy { AndroidPhoneMonitor(this) }
     val phoneActions: PhoneActions by lazy { AndroidPhoneActions(this) }
+    internal val guardian by lazy { Guardian(this) }
 
     /** DataStore ammette una sola istanza per file: gli altri store passano da qui. */
     fun <T> store(name: String, serializer: kotlinx.serialization.KSerializer<T>, default: T) =

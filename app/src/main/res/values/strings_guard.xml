@@ -1,0 +1,48 @@
+<resources>
+    <string name="guard_channel_service">Protezione attiva</string>
+    <string name="guard_channel_alerts">Avvisi importanti</string>
+    <string name="guard_service_title">SeniorCare è attivo</string>
+    <string name="guard_service_text">Controlla batteria e suoneria</string>
+
+    <string name="guard_alert_battery_low">La batteria è scarica</string>
+    <string name="guard_alert_battery_low_text">Metti il telefono in carica.</string>
+    <string name="guard_alert_battery_critical">Il telefono sta per spegnersi</string>
+    <string name="guard_alert_battery_critical_text">Mettilo in carica adesso.</string>
+    <string name="guard_alert_ringer_off">Il telefono non suona</string>
+    <string name="guard_alert_ringer_off_text">Tocca qui per riaccendere la suoneria.</string>
+    <string name="guard_alert_airplane">Il telefono è scollegato</string>
+    <string name="guard_alert_airplane_text">Non puoi ricevere chiamate. Tocca qui.</string>
+    <string name="guard_alert_check_in">Tutto bene?</string>
+    <string name="guard_alert_check_in_text">Tocca qui per rispondere.</string>
+
+    <!-- SMS ai familiari. %1$s: "SeniorCare" oppure "SeniorCare - Rosa" -->
+    <string name="sms_sender">SeniorCare - %1$s</string>
+    <string name="sms_battery">%1$s: batteria del telefono al %2$d%% e non in carica. Potrebbe spegnersi a breve.</string>
+    <string name="sms_inactivity">%1$s: telefono non usato da circa %2$d ore e nessuna risposta a \"Tutto bene?\". Prova a chiamare.</string>
+    <string name="sms_sos">%1$s: RICHIESTA DI AIUTO. È stato premuto SOS sul telefono. Chiama subito.</string>
+    <string name="sms_location">%1$s: posizione SOS (precisione circa %2$d m): %3$s</string>
+    <string name="sms_location_old">%1$s: ultima posizione nota, di %2$d minuti fa: %3$s</string>
+
+    <!-- Diario -->
+    <string name="log_battery">Batteria al %1$d%%: avviso mostrato</string>
+    <string name="log_ringer_reminder">Suoneria spenta: avviso mostrato</string>
+    <string name="log_ringer_restored">Suoneria riaccesa automaticamente</string>
+    <string name="log_airplane">Modalità aereo accesa: avviso mostrato</string>
+    <string name="log_check_in">Telefono non usato da molte ore: mostrato \"Tutto bene?\"</string>
+    <string name="log_wellbeing">Ha risposto \"Sto bene\"</string>
+    <string name="log_call_loud">Chiamata di %1$s: suoneria alzata</string>
+    <string name="log_call_loud_failed">Chiamata di %1$s: suoneria non alzata, controlla il permesso Non disturbare</string>
+    <string name="log_call_silenced">Chiamata silenziata: %1$s</string>
+    <string name="log_call_rejected">Chiamata rifiutata: %1$s</string>
+    <string name="log_call_anonymous">numero nascosto</string>
+    <string name="log_call_error">Filtro chiamate non riuscito: la chiamata è passata normalmente</string>
+    <string name="log_sos">SOS premuto: chiamata a %1$s</string>
+    <string name="log_sos_call_failed">SOS premuto: chiamata a %1$s non riuscita</string>
+    <string name="log_sos_no_contact">SOS premuto: nessun contatto, aperto il tastierino con 112</string>
+    <string name="log_sos_no_location">SOS: posizione non disponibile</string>
+    <string name="log_sms_sent">SMS inviato a %1$s</string>
+    <string name="log_sms_failed">SMS a %1$s non riuscito</string>
+    <string name="log_sms_no_permission">SMS non inviato: manca il permesso</string>
+    <string name="log_sms_limit">SMS non inviato: raggiunto il limite di oggi</string>
+    <string name="log_alert_hidden">Avviso non mostrato: mancano i permessi per notifiche e schermo intero</string>
+</resources>
