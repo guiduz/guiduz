@@ -1,10 +1,9 @@
 package it.guiduz.seniorcare.guard
 
-import android.app.AlarmManager
-import android.app.PendingIntent
+import android.app.KeyguardManager
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.os.SystemClock
 import android.util.Log
 import it.guiduz.seniorcare.AppContainer
@@ -12,16 +11,19 @@ import it.guiduz.seniorcare.R
 import it.guiduz.seniorcare.core.AlertKind
 import it.guiduz.seniorcare.core.AppSettings
 import it.guiduz.seniorcare.core.EventType
+import it.guiduz.seniorcare.core.PhoneStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.time.Instant
+import java.io.IOException
 import java.time.ZoneId
 import kotlin.math.abs
 
 internal const val TAG = "SeniorCare"
+private const val SERVICE_BLOCKED = "service"
+private const val ALERTS_HIDDEN = "alerts"
 
 internal fun Context.hasPermission(name: String) = checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED
 
@@ -42,8 +44,8 @@ internal class Guardian(
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val context = container.context
-    val runtime = container.store("runtime", RuntimeState.serializer(), RuntimeState())
-    val sms = SmsSender(container, runtime)
+    val runtime = RuntimeStore(container.store("runtime", RuntimeState.serializer(), RuntimeState()))
+    val sms = SmsSender(container, runtime, now)
     val ringer = LoudRinger(container, runtime)
     private val presenter = AlertPresenter(context)
     private val mutex = Mutex()
@@ -61,33 +63,55 @@ internal class Guardian(
         val state: RuntimeState,
     )
 
+    private var busySince: Long? = null
+
     /** Confronta il telefono con le regole, avvisa se serve e fissa il prossimo controllo. */
     suspend fun check() = mutex.withLock {
-        val settings = container.settings.current()
-        if (!settings.setupCompleted) return@withLock cancelAlarm()
+        var next: Long? = now() + 15 * MINUTE
+        try {
+            val settings = container.settings.current()
+            next = if (settings.setupCompleted) check(settings) else null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Controllo non riuscito", e)
+        } finally {
+            // Qualunque cosa accada, la catena dei controlli non si deve spezzare.
+            if (next != null) context.scheduleAlarm(CheckReceiver.ACTION_CHECK, next)
+            else context.cancelAlarm(CheckReceiver.ACTION_CHECK)
+        }
+    }
+
+    /** Restituisce l'ora del prossimo controllo. */
+    private suspend fun check(settings: AppSettings): Long {
         ringer.restoreLeftover()
+        sms.flush()
         container.phoneMonitor.refresh()
         val status = container.phoneMonitor.status.value
         val time = now()
         val day = DayWindow(settings, ZoneId.systemDefault())
         val clockJumped = clockJumped(time)
+        val canShow = !lineBusy(time)
 
         val outcome = runtime.decide { old ->
             // Mentre si aspetta la risposta a "Tutto bene?" nessun promemoria deve coprirla.
-            val reminders = time in day && old.inactivity.checkInAt == null
+            val reminders = canShow && time in day && old.inactivity.checkInAt == null
             val battery = BatteryPolicy.evaluate(
-                old.battery, status.batteryPercent, status.charging, time, time in day, settings,
+                old.battery, status.batteryPercent, status.charging, time, time in day, settings, canShow,
             )
             val (ringerState, ringerAction) =
                 if (old.ringToRestore != null) old.ringer to RingerAction.NONE
                 else RingerPolicy.evaluate(old.ringer, status.ringerAudible, time, reminders, settings)
             val (airplaneState, airplaneAction) =
                 AirplanePolicy.evaluate(old.airplane, status.airplaneMode, time, reminders, settings)
+            // All'accensione questo controllo può precedere il servizio: vale la stessa cautela.
+            val idle = if (observing) old.inactivity
+            else InactivityPolicy.resume(old.inactivity, old.lastObservedAt, time, day)
             val (inactivityState, inactivityAction) = when {
-                clockJumped -> InactivityState(time) to InactivityAction.NONE
-                observing || old.inactivity.checkInAt != null ->
-                    InactivityPolicy.evaluate(old.inactivity, time, day, settings)
-                else -> old.inactivity to InactivityAction.NONE
+                clockJumped -> InactivityPolicy.restart(idle, time) to InactivityAction.NONE
+                observing || idle.checkInAt != null ->
+                    InactivityPolicy.evaluate(idle, time, day, settings, canShow)
+                else -> idle to InactivityAction.NONE
             }
             val new = old.copy(
                 battery = battery.state,
@@ -98,7 +122,6 @@ internal class Guardian(
             )
             new to Outcome(battery, ringerAction, airplaneAction, inactivityAction, new)
         }
-        scheduleNext(time, day, outcome.state, settings)
 
         // Dal meno al più urgente: resta davanti l'ultimo.
         applyRinger(outcome.ringer, settings)
@@ -107,15 +130,31 @@ internal class Guardian(
             AirplaneAction.CLEAR -> presenter.cancel(AlertKind.AIRPLANE_MODE)
             AirplaneAction.NONE -> Unit
         }
-        applyBattery(outcome.battery, status.batteryPercent, settings, time)
+        applyBattery(outcome.battery, status.batteryPercent, settings)
         when (outcome.inactivity) {
-            InactivityAction.SHOW_CHECK_IN -> show(AlertKind.CHECK_IN, EventType.INACTIVITY, R.string.log_check_in)
+            InactivityAction.SHOW_CHECK_IN ->
+                if (!show(AlertKind.CHECK_IN, EventType.INACTIVITY, R.string.log_check_in)) {
+                    // Nessuno ha visto la domanda: il silenzio non può valere come mancata risposta.
+                    runtime.update { it.copy(inactivity = it.inactivity.unasked()) }
+                }
             InactivityAction.SEND_SMS -> {
                 val hours = (time - outcome.state.inactivity.lastInteraction) / HOUR
-                sms.sendAlert(today(time), SmsTexts(context, settings).inactivity(hours))
+                sms.sendAlert(SmsKind.INACTIVITY, SmsTexts(context, settings).inactivity(hours))
             }
             InactivityAction.NONE -> Unit
         }
+        return nextCheck(time, day, outcome.state, settings, status, busy = !canShow)
+    }
+
+    /**
+     * Durante una telefonata un avviso coprirebbe i tasti per rispondere o riagganciare. Il tetto di
+     * un'ora serve perché qualche app lascia l'audio in modalità "chiamata" anche dopo aver finito.
+     */
+    private fun lineBusy(time: Long): Boolean {
+        val audio = context.getSystemService(AudioManager::class.java)
+        val busy = audio.mode != AudioManager.MODE_NORMAL || context.inPhoneCall()
+        busySince = if (busy) busySince ?: time else null
+        return busySince.let { it != null && time - it < HOUR }
     }
 
     private suspend fun applyRinger(action: RingerAction, settings: AppSettings) {
@@ -133,9 +172,9 @@ internal class Guardian(
         }
     }
 
-    private suspend fun applyBattery(decision: BatteryDecision, percent: Int, settings: AppSettings, time: Long) {
+    private suspend fun applyBattery(decision: BatteryDecision, percent: Int, settings: AppSettings) {
         // L'SMS prima di tutto: a questo punto il telefono può spegnersi in qualunque momento.
-        if (decision.sendSms) sms.sendAlert(today(time), SmsTexts(context, settings).battery(percent))
+        if (decision.sendSms) sms.sendAlert(SmsKind.BATTERY, SmsTexts(context, settings).battery(percent))
         if (decision.clear) presenter.cancel(AlertKind.BATTERY_LOW, AlertKind.BATTERY_CRITICAL)
         decision.show?.let {
             if (it == AlertKind.BATTERY_CRITICAL) presenter.cancel(AlertKind.BATTERY_LOW)
@@ -145,7 +184,13 @@ internal class Guardian(
 
     /** Il servizio ha appena iniziato a osservare il telefono. */
     suspend fun onServiceStarted() {
-        val day = DayWindow(container.settings.current(), ZoneId.systemDefault())
+        clearProblem(SERVICE_BLOCKED)
+        val settings = try {
+            container.settings.current()
+        } catch (e: IOException) {
+            AppSettings()
+        }
+        val day = DayWindow(settings, ZoneId.systemDefault())
         val time = now()
         runtime.update {
             it.copy(
@@ -156,8 +201,24 @@ internal class Guardian(
         observing = true
     }
 
+    /** Senza servizio restano solo i controlli periodici: il familiare deve trovarlo scritto. */
+    fun onServiceBlocked(cause: Exception) {
+        Log.w(TAG, "Servizio non avviabile", cause)
+        container.launchSafely { reportOnce(SERVICE_BLOCKED, R.string.log_service_blocked) }
+    }
+
+    private suspend fun reportOnce(problem: String, text: Int) {
+        val isNew = runtime.decide { it.copy(reported = it.reported + problem) to (problem !in it.reported) }
+        if (isNew) log(EventType.ERROR, text)
+    }
+
+    private suspend fun clearProblem(problem: String) = runtime.update { it.copy(reported = it.reported - problem) }
+
     suspend fun onUnlocked() {
-        if (!presenter.justWokeScreen()) onInteraction()
+        val secure = context.getSystemService(KeyguardManager::class.java).isKeyguardSecure
+        val ringing = context.getSystemService(AudioManager::class.java).mode == AudioManager.MODE_RINGTONE
+        // Senza PIN basta che lo schermo si accenda, anche per un avviso o una chiamata, e sembra uno sblocco.
+        if (secure || !presenter.justWokeScreen() && !ringing) onInteraction()
     }
 
     /** L'anziano ha usato il telefono. Vero se era in attesa di risposta a "Tutto bene?". */
@@ -169,8 +230,15 @@ internal class Guardian(
         return wasAsked
     }
 
-    private suspend fun show(kind: AlertKind, type: EventType, text: Int, vararg args: Any) {
-        if (presenter.show(kind)) log(type, text, *args) else log(EventType.ERROR, R.string.log_alert_hidden)
+    private suspend fun show(kind: AlertKind, type: EventType, text: Int, vararg args: Any): Boolean {
+        val shown = presenter.show(kind)
+        if (shown) {
+            clearProblem(ALERTS_HIDDEN)
+            log(type, text, *args)
+        } else {
+            reportOnce(ALERTS_HIDDEN, R.string.log_alert_hidden)
+        }
+        return shown
     }
 
     suspend fun log(type: EventType, text: Int, vararg args: Any) =
@@ -181,31 +249,22 @@ internal class Guardian(
         val offset = time - SystemClock.elapsedRealtime()
         return (abs(offset - clockOffset) > 10 * MINUTE).also { clockOffset = offset }
     }
-
-    private fun today(time: Long) =
-        Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
-
-    private fun scheduleNext(time: Long, day: DayWindow, state: RuntimeState, settings: AppSettings) {
-        val at = nextCheck(time, day, state, settings)
-        // Un timer nel processo si ferma quando il telefono dorme.
-        context.getSystemService(AlarmManager::class.java)
-            .setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, checkIntent())
-    }
-
-    fun cancelAlarm() = context.getSystemService(AlarmManager::class.java).cancel(checkIntent())
-
-    private fun checkIntent() = PendingIntent.getBroadcast(
-        context, 0, Intent(context, CheckReceiver::class.java),
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-    )
 }
 
-internal fun nextCheck(now: Long, day: DayWindow, state: RuntimeState, settings: AppSettings): Long {
-    val regular = if (now in day) now + 15 * MINUTE else day.nextStart(now)
-    val answer = state.inactivity.checkInAt?.takeIf { !state.inactivity.smsSent }
-        ?.plus(InactivityPolicy.ANSWER_TIME)
+internal fun nextCheck(
+    now: Long, day: DayWindow, state: RuntimeState, settings: AppSettings, status: PhoneStatus, busy: Boolean,
+): Long {
+    val regular = when {
+        now in day -> now + 15 * MINUTE
+        // La batteria può scaricarsi del tutto prima del mattino.
+        !status.charging && status.batteryPercent < 30 -> minOf(now + 45 * MINUTE, day.nextStart(now))
+        else -> day.nextStart(now)
+    }
+    val answer = state.inactivity.takeIf { it.checkInAt != null && !it.smsSent }
+        ?.let { it.lastAskedAt + InactivityPolicy.ASK_EVERY }
     val airplane = state.airplane.since
         ?.takeIf { now in day && !state.airplane.alerted && settings.connectivityReminderEnabled }
         ?.plus(AirplanePolicy.DELAY)
-    return listOfNotNull(regular, answer, airplane).min().coerceAtLeast(now + MINUTE)
+    val afterCall = if (busy) now + MINUTE else null
+    return listOfNotNull(regular, answer, airplane, afterCall).min().coerceAtLeast(now + MINUTE)
 }

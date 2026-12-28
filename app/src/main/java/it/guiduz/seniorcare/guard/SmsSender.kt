@@ -3,70 +3,128 @@ package it.guiduz.seniorcare.guard
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.PendingIntent
-import android.content.Context
-import android.content.Intent
 import android.telephony.SmsManager
 import android.telephony.SubscriptionManager
 import android.util.Log
 import it.guiduz.seniorcare.AppContainer
 import it.guiduz.seniorcare.R
 import it.guiduz.seniorcare.core.EventType
-import it.guiduz.seniorcare.core.JsonStore
 import it.guiduz.seniorcare.core.TrustedContact
-import java.util.concurrent.atomic.AtomicInteger
+import java.time.Instant
+import java.time.ZoneId
 
-internal class SmsSender(private val container: AppContainer, private val runtime: JsonStore<RuntimeState>) {
+/** Invia ai soli familiari e riprova finché la rete non accetta il messaggio (vedi [SmsQueue]). */
+internal class SmsSender(
+    private val container: AppContainer,
+    private val runtime: RuntimeStore,
+    private val now: () -> Long,
+) {
     private val context = container.context
-    private val requestCodes = AtomicInteger(System.currentTimeMillis().toInt())
 
-    /** Avviso automatico ai familiari, soggetto alla scelta nelle impostazioni e al tetto giornaliero. */
-    suspend fun sendAlert(today: Long, text: String) {
+    /** Avvisi automatici. Il tetto giornaliero vale solo per la batteria, l'unico che può ripetersi molto. */
+    suspend fun sendAlert(kind: SmsKind, text: String) {
         val settings = container.settings.current()
-        if (!settings.smsAlertsEnabled || settings.caregivers.isEmpty() || !canSend()) return
-        val allowed = runtime.decide {
-            val count = if (it.smsDay == today) it.smsCount else 0
-            if (count < MAX_ALERTS_PER_DAY) it.copy(smsDay = today, smsCount = count + 1) to true else it to false
+        if (!settings.smsAlertsEnabled || settings.caregivers.isEmpty()) return
+        if (kind == SmsKind.BATTERY) {
+            val state = runtime.current()
+            if (state.smsDay == today() && state.smsCount >= MAX_BATTERY_PER_DAY) {
+                container.eventLog.add(EventType.SMS, context.getString(R.string.log_sms_limit))
+                return
+            }
         }
-        if (allowed) sendToAll(settings.caregivers, text)
-        else container.eventLog.add(EventType.SMS, context.getString(R.string.log_sms_limit))
+        send(kind, settings.caregivers, text)
     }
 
-    /** Per l'SOS: nessun limite e nessuna impostazione che possa fermarlo. */
-    suspend fun sendSos(text: String) {
-        if (!canSend()) return
-        val settings = container.settings.current()
-        sendToAll(settings.caregivers.ifEmpty { listOfNotNull(settings.primaryContact) }, text)
-    }
+    /** Nessuna impostazione può fermare l'SOS. */
+    suspend fun sendSos(caregivers: List<TrustedContact>, text: String) = send(SmsKind.SOS, caregivers, text)
 
-    private suspend fun canSend(): Boolean {
-        val granted = context.hasPermission(Manifest.permission.SEND_SMS)
-        if (!granted) container.eventLog.add(EventType.ERROR, context.getString(R.string.log_sms_no_permission))
-        return granted
-    }
+    /** Falso se manca il permesso. */
+    suspend fun sendTest(caregivers: List<TrustedContact>, text: String) = send(SmsKind.TEST, caregivers, toGsm7(text))
 
-    private suspend fun sendToAll(recipients: List<TrustedContact>, text: String) = recipients.forEach { contact ->
-        try {
-            val sms = smsManager()
-            val parts = sms.divideMessage(text)
-            // Lo stesso esito per tutte le parti: ONE_SHOT lo fa registrare una volta sola.
-            val outcome = PendingIntent.getBroadcast(
-                context, requestCodes.incrementAndGet(),
-                Intent(context, CheckReceiver::class.java)
-                    .setAction(CheckReceiver.ACTION_SMS_OUTCOME)
-                    .putExtra(CheckReceiver.EXTRA_NAME, contact.name),
-                PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE,
+    private suspend fun send(kind: SmsKind, recipients: List<TrustedContact>, text: String): Boolean {
+        if (!context.hasPermission(Manifest.permission.SEND_SMS)) {
+            container.eventLog.add(EventType.ERROR, context.getString(R.string.log_sms_no_permission))
+            return false
+        }
+        runtime.update { state ->
+            val first = state.nextSmsId
+            state.copy(
+                smsQueue = state.smsQueue + recipients.mapIndexed { i, to ->
+                    PendingSms(first + i, first, kind, to.name, to.phone, text, createdAt = now())
+                },
+                nextSmsId = first + recipients.size,
             )
-            sms.sendMultipartTextMessage(contact.phone, null, parts, ArrayList(parts.map { outcome }), null)
+        }
+        flush()
+        return true
+    }
+
+    /** Invia ciò che è in scadenza e fissa la sveglia per il resto. */
+    suspend fun flush(networkBack: Boolean = false) {
+        if (runtime.current().smsQueue.isEmpty()) return
+        val claim = runtime.decide {
+            val claim = SmsQueue.claim(it.smsQueue, now(), networkBack)
+            it.copy(smsQueue = claim.queue) to claim
+        }
+        claim.due.forEach { transmit(it) }
+        claim.expired.forEach { log(it, EventType.ERROR, R.string.log_sms_failed) }
+        scheduleRetry()
+    }
+
+    private suspend fun transmit(sms: PendingSms) {
+        try {
+            val manager = smsManager()
+            val parts = manager.divideMessage(sms.text)
+            runtime.update { it.copy(smsQueue = SmsQueue.started(it.smsQueue, sms.id, parts.size)) }
+            val outcomes = parts.indices.map { part ->
+                PendingIntent.getBroadcast(
+                    context, 0, CheckReceiver.smsOutcome(context, sms.id, sms.attempt, part),
+                    PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE,
+                )
+            }
+            manager.sendMultipartTextMessage(sms.phone, null, parts, ArrayList(outcomes), null)
         } catch (e: RuntimeException) { // numero non valido, SIM assente, permesso revocato
             Log.w(TAG, "SMS non inviato", e)
-            logOutcome(contact.name, sent = false)
+            runtime.update { it.copy(smsQueue = SmsQueue.started(it.smsQueue, sms.id, 1)) }
+            settle(sms.id, sms.attempt, sent = false)
         }
     }
 
-    suspend fun logOutcome(name: String, sent: Boolean) = container.eventLog.add(
-        if (sent) EventType.SMS else EventType.ERROR,
-        context.getString(if (sent) R.string.log_sms_sent else R.string.log_sms_failed, name),
-    )
+    suspend fun onOutcome(id: Long, attempt: Int, sent: Boolean) {
+        settle(id, attempt, sent)
+        scheduleRetry()
+    }
+
+    private suspend fun settle(id: Long, attempt: Int, sent: Boolean) {
+        val (sms, result) = runtime.decide { state ->
+            val sms = state.smsQueue.firstOrNull { it.id == id }
+            val (queue, result) = SmsQueue.outcome(state.smsQueue, id, attempt, sent, now())
+            val counts = result == SmsQueue.Result.SENT && sms?.kind == SmsKind.BATTERY && sms.batch != state.lastCountedBatch
+            val updated = if (!counts) state else state.copy(
+                smsDay = today(),
+                smsCount = if (state.smsDay == today()) state.smsCount + 1 else 1,
+                lastCountedBatch = sms!!.batch,
+            )
+            updated.copy(smsQueue = queue) to (sms to result)
+        }
+        if (sms == null) return
+        when (result) {
+            SmsQueue.Result.SENT -> log(sms, EventType.SMS, R.string.log_sms_sent)
+            SmsQueue.Result.FAILED -> log(sms, EventType.ERROR, R.string.log_sms_failed)
+            SmsQueue.Result.RETRY -> if (attempt == 1) log(sms, EventType.ERROR, R.string.log_sms_retry)
+            SmsQueue.Result.PENDING -> Unit
+        }
+    }
+
+    private suspend fun scheduleRetry() {
+        val next = runtime.current().smsQueue.minOfOrNull { it.nextAt } ?: return
+        context.scheduleAlarm(CheckReceiver.ACTION_SMS_RETRY, next.coerceAtLeast(now() + 5_000))
+    }
+
+    private suspend fun log(sms: PendingSms, type: EventType, text: Int) =
+        container.eventLog.add(type, context.getString(text, sms.name))
+
+    private fun today() = Instant.ofEpochMilli(now()).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
 
     @SuppressLint("MissingPermission") // la lista delle SIM si legge solo con READ_PHONE_STATE concesso
     private fun smsManager(): SmsManager {
@@ -86,5 +144,5 @@ internal class SmsSender(private val container: AppContainer, private val runtim
         }
     }
 
-    private companion object { const val MAX_ALERTS_PER_DAY = 6 }
+    private companion object { const val MAX_BATTERY_PER_DAY = 6 }
 }

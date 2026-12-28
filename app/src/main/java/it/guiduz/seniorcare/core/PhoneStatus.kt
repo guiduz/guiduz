@@ -39,7 +39,10 @@ interface PhoneActions {
     /** Chiama in vivavoce il contatto primario e avvisa via SMS i familiari con la posizione. */
     suspend fun triggerSos(): SosResult
 
-    /** Avvia una chiamata; senza CALL_PHONE apre il tastierino già compilato. Falso se impossibile. */
+    /**
+     * Avvia una chiamata; senza CALL_PHONE apre il tastierino già compilato. Falso se impossibile.
+     * Per il 112 apre sempre il tastierino e sospende il blocco sconosciuti, così i soccorsi possono richiamare.
+     */
     fun call(number: String, speaker: Boolean = false): Boolean
 
     /** L'anziano ha risposto "Sto bene" al controllo di inattività: annulla l'SMS ai familiari. */

@@ -25,6 +25,8 @@ import it.guiduz.seniorcare.container
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
 /** Resta in vita per vedere batteria, suoneria e sblocchi. Le decisioni sono in [Guardian]. */
@@ -35,18 +37,23 @@ class GuardianService : Service() {
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            // Senza blocco schermo anche una chiamata in arrivo, accendendo lo schermo, sembra uno sblocco.
-            val ringing = getSystemService(AudioManager::class.java).mode == AudioManager.MODE_RINGTONE
             if (intent.action == Intent.ACTION_USER_PRESENT) {
                 // Prima lo sblocco, poi il controllo: altrimenti chiederebbe "Tutto bene?" a chi sta usando il telefono.
-                if (!ringing) container.launchSafely { container.guardian.onUnlocked(); changes.send(Unit) }
+                container.launchSafely { container.guardian.onUnlocked(); changes.send(Unit) }
             } else {
                 changes.trySend(Unit)
+            }
+            // La linea torna dopo qualche secondo.
+            if (intent.action == Intent.ACTION_AIRPLANE_MODE_CHANGED && !intent.getBooleanExtra("state", false)) {
+                container.launchSafely { delay(20_000); container.guardian.sms.flush(networkBack = true) }
             }
         }
     }
 
     private val network = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            container.launchSafely { container.guardian.sms.flush(networkBack = true) }
+        }
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) = refresh()
         override fun onLost(network: Network) = refresh()
         private fun refresh() = container.phoneMonitor.refresh()
@@ -73,10 +80,11 @@ class GuardianService : Service() {
             container.guardian.onServiceStarted()
             coroutineScope {
                 launch {
-                    container.settings.flow.collect { if (it.setupCompleted) changes.send(Unit) else stopSelf() }
+                    container.settings.flow
+                        .catch { Log.e(TAG, "Impostazioni non leggibili", it) }
+                        .collect { if (it.setupCompleted) changes.send(Unit) else stopSelf() }
                 }
-                for (change in changes) runCatching { container.guardian.check() }
-                    .onFailure { Log.e(TAG, "Controllo non riuscito", it) }
+                for (change in changes) container.guardian.check()
             }
         }
     }
@@ -105,7 +113,7 @@ class GuardianService : Service() {
                 ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(), plain)
             }
         } catch (e: IllegalStateException) { // ForegroundServiceStartNotAllowedException
-            Log.w(TAG, "Servizio non avviabile adesso, riproverà il controllo periodico", e)
+            container.guardian.onServiceBlocked(e)
             stopSelf()
         }
     }
@@ -159,7 +167,7 @@ class GuardianService : Service() {
             try {
                 ContextCompat.startForegroundService(context, Intent(context, GuardianService::class.java).setAction(action))
             } catch (e: IllegalStateException) { // ForegroundServiceStartNotAllowedException
-                Log.w(TAG, "Servizio non avviabile dallo sfondo", e)
+                context.container.guardian.onServiceBlocked(e)
             }
         }
     }
