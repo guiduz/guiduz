@@ -84,6 +84,20 @@ class BatteryPolicyTest {
         repeat(3) { read(9, charging = true); assertFalse(read(9).sendSms) }
     }
 
+    @Test fun `durante una telefonata manda SMS e rimanda lo schermo`() {
+        val busy = BatteryPolicy.evaluate(state, 8, false, t0, true, settings, canShow = false)
+        assertTrue(busy.sendSms)
+        assertNull(busy.show)
+        state = busy.state
+        read(8).let { assertEquals(AlertKind.BATTERY_CRITICAL, it.show); assertFalse(it.sendSms) }
+    }
+
+    @Test fun `di notte solo l'avviso critico`() {
+        assertNull(read(14, daytime = false).show)
+        assertEquals(AlertKind.BATTERY_LOW, read(14).show)
+        read(9, daytime = false).let { assertEquals(AlertKind.BATTERY_CRITICAL, it.show); assertTrue(it.sendSms) }
+    }
+
     @Test fun `disattivato non fa nulla`() {
         val off = BatteryPolicy.evaluate(BatteryState(), 3, false, t0, true, AppSettings(batteryAlertEnabled = false))
         assertNull(off.show)
@@ -104,10 +118,13 @@ class InactivityPolicyTest {
         assertEquals(InactivityAction.SHOW_CHECK_IN, eval(state, "2026-03-11T15:00").second)
     }
 
-    @Test fun `un solo SMS dopo 15 minuti senza risposta`() {
+    @Test fun `chiede tre volte, poi un solo SMS dopo 15 minuti`() {
         var state = InactivityState(at("2026-03-10T08:00"))
         fun step(now: String) = eval(state, now).also { state = it.first }.second
         assertEquals(InactivityAction.SHOW_CHECK_IN, step("2026-03-10T16:00"))
+        assertEquals(InactivityAction.NONE, step("2026-03-10T16:04"))
+        assertEquals(InactivityAction.SHOW_CHECK_IN, step("2026-03-10T16:05"))
+        assertEquals(InactivityAction.SHOW_CHECK_IN, step("2026-03-10T16:10"))
         assertEquals(InactivityAction.NONE, step("2026-03-10T16:14"))
         assertEquals(InactivityAction.SEND_SMS, step("2026-03-10T16:15"))
         assertEquals(InactivityAction.NONE, step("2026-03-10T16:30"))
@@ -115,7 +132,7 @@ class InactivityPolicyTest {
     }
 
     @Test fun `la domanda di fine giornata ha seguito anche di notte`() {
-        val state = InactivityState(at("2026-03-10T12:55"), checkInAt = at("2026-03-10T20:55"))
+        val state = InactivityState(at("2026-03-10T12:55"), checkInAt = at("2026-03-10T20:55"), lastAskedAt = at("2026-03-10T21:05"), timesAsked = 3)
         assertEquals(InactivityAction.SEND_SMS, eval(state, "2026-03-10T21:10").second)
     }
 
@@ -131,6 +148,22 @@ class InactivityPolicyTest {
         val now = at("2026-03-10T15:00")
         assertEquals(state, InactivityPolicy.resume(state, now - 20 * MINUTE, now, day))
         assertEquals(InactivityState(now), InactivityPolicy.resume(state, now - 3 * HOUR, now, day))
+    }
+
+    @Test fun `un riavvio non vale come risposta`() {
+        val now = at("2026-03-10T18:00")
+        val asked = InactivityState(at("2026-03-10T07:00"), checkInAt = now - 3 * HOUR, lastAskedAt = now - 3 * HOUR, timesAsked = 3)
+        assertEquals(asked, InactivityPolicy.resume(asked, now - 5 * MINUTE, now, day))
+        // Dopo un lungo spegnimento niente SMS a freddo: si richiede da capo.
+        val resumed = InactivityPolicy.resume(asked, now - 3 * HOUR, now, day)
+        val (state, action) = eval(resumed, "2026-03-10T18:00")
+        assertEquals(InactivityAction.SHOW_CHECK_IN, action)
+        assertEquals(1, state.timesAsked)
+    }
+
+    @Test fun `durante una telefonata la domanda aspetta senza consumarsi`() {
+        val state = InactivityState(at("2026-03-10T08:00"))
+        assertEquals(state to InactivityAction.NONE, InactivityPolicy.evaluate(state, at("2026-03-10T17:00"), day, settings, canShow = false))
     }
 }
 
@@ -217,5 +250,62 @@ class Gsm7Test {
         assertEquals("àèéìòù É", toGsm7("àèéìòù É"))
         assertEquals("E' \"Zoe\" - ...", toGsm7("È “Zoë” – …"))
         assertEquals("Олена", toGsm7("Олена"))
+    }
+}
+
+class SmsQueueTest {
+    private fun sms(id: Long = 1, kind: SmsKind = SmsKind.BATTERY) = PendingSms(id, 1, kind, "Maria", "333", "x", createdAt = 0)
+    private var queue = listOf(sms())
+
+    private fun send(at: Long, parts: Int, networkBack: Boolean = false): List<PendingSms> {
+        val claim = SmsQueue.claim(queue, at, networkBack)
+        queue = claim.queue
+        claim.due.forEach { queue = SmsQueue.started(queue, it.id, parts) }
+        return claim.due
+    }
+
+    private fun outcome(attempt: Int, sent: Boolean, at: Long) =
+        SmsQueue.outcome(queue, 1, attempt, sent, at).also { queue = it.first }.second
+
+    @Test fun `due parti fallite valgono un solo nuovo tentativo`() {
+        assertEquals(1, send(0, parts = 3).size)
+        assertEquals(0, send(0, parts = 3).size)
+        assertEquals(SmsQueue.Result.PENDING, outcome(1, false, 0))
+        assertEquals(SmsQueue.Result.PENDING, outcome(1, true, 0))
+        assertEquals(SmsQueue.Result.RETRY, outcome(1, false, 0))
+        assertEquals(SmsQueue.Result.PENDING, outcome(1, false, 0))
+        assertEquals(0, send(59_000, parts = 3).size)
+        assertEquals(1, send(MINUTE, parts = 3).size)
+        // Un esito in ritardo del primo tentativo non tocca il secondo.
+        assertEquals(SmsQueue.Result.PENDING, outcome(1, false, MINUTE))
+        repeat(2) { assertEquals(SmsQueue.Result.PENDING, outcome(2, true, MINUTE)) }
+        assertEquals(SmsQueue.Result.SENT, outcome(2, true, MINUTE))
+        assertTrue(queue.isEmpty())
+    }
+
+    @Test fun `riprova a 1, 5 e 15 minuti e scade`() {
+        var now = 0L
+        val waits = mutableListOf<Long>()
+        while (true) {
+            val attempt = send(now, parts = 1).single().attempt
+            if (outcome(attempt, false, now) == SmsQueue.Result.FAILED) break
+            waits += (queue.single().nextAt - now) / MINUTE
+            now = queue.single().nextAt
+        }
+        assertEquals(listOf(1L, 5L, 15L, 15L, 15L), waits)
+        assertTrue(queue.isEmpty())
+    }
+
+    @Test fun `spento a lungo, il vecchio SMS non parte`() {
+        val claim = SmsQueue.claim(queue, 3 * HOUR, false)
+        assertTrue(claim.due.isEmpty() && claim.queue.isEmpty())
+        assertEquals(1, claim.expired.size)
+    }
+
+    @Test fun `il ritorno della rete anticipa solo chi aspetta`() {
+        send(0, parts = 1)
+        assertEquals(0, send(1_000, parts = 1, networkBack = true).size)
+        outcome(1, false, 1_000)
+        assertEquals(1, send(2_000, parts = 1, networkBack = true).size)
     }
 }

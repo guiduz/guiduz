@@ -57,7 +57,7 @@ enum class PermissionItem(
     ),
     BATTERY(
         R.string.setup_perm_battery, R.string.setup_perm_battery_why, R.string.setup_perm_battery_without,
-        required = false,
+        required = true,
     ),
     LOCATION(
         R.string.setup_perm_location, R.string.setup_perm_location_why, R.string.setup_perm_location_without,

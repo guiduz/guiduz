@@ -40,8 +40,11 @@
     <string name="log_sos_call_failed">SOS premuto: chiamata a %1$s non riuscita</string>
     <string name="log_sos_dialer">SOS: aperto il tastierino per %1$s, manca il permesso di chiamare</string>
     <string name="log_sos_no_contact">SOS premuto: nessun contatto, aperto il tastierino con 112</string>
+    <string name="log_sos_airplane">SOS premuto con la modalità aereo accesa: chiamata impossibile, SMS in attesa della rete</string>
+    <string name="log_service_blocked">Il sistema blocca la protezione in background: apri l\'app e togli il risparmio batteria per SeniorCare</string>
     <string name="log_sos_no_location">SOS: posizione non disponibile</string>
     <string name="log_sms_sent">SMS inviato a %1$s</string>
+    <string name="log_sms_retry">SMS a %1$s non riuscito: riprovo</string>
     <string name="log_sms_failed">SMS a %1$s non riuscito</string>
     <string name="log_sms_no_permission">SMS non inviato: manca il permesso</string>
     <string name="log_sms_limit">SMS non inviato: raggiunto il limite di oggi</string>

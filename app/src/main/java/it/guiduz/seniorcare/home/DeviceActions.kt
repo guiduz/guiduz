@@ -21,9 +21,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleStartEffect
 import it.guiduz.seniorcare.R
+import it.guiduz.seniorcare.container
 import java.time.ZonedDateTime
 
 /** Apre il primo intent che il telefono sa gestire. Falso se nessuno. */
@@ -49,7 +49,7 @@ object Intents {
     )
 
     fun openDialer112(context: Context) =
-        context.openFirst(Intent(Intent.ACTION_DIAL, "tel:112".toUri()))
+        context.container.phoneActions.call("112")
 
     fun openAirplaneMode(context: Context) = context.openFirst(
         Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS), Intent(Settings.ACTION_WIRELESS_SETTINGS),

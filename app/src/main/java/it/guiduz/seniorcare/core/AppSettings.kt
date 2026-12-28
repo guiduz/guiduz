@@ -60,5 +60,6 @@ data class AppSettings(
     val speakAlerts: Boolean = true,
 ) {
     val caregivers: List<TrustedContact> get() = contacts.filter { it.isCaregiver }
-    val primaryContact: TrustedContact? get() = caregivers.firstOrNull() ?: contacts.firstOrNull()
+    /** Solo un familiare: chi non lo è non deve ricevere richieste di aiuto né la posizione. */
+    val primaryContact: TrustedContact? get() = caregivers.firstOrNull()
 }

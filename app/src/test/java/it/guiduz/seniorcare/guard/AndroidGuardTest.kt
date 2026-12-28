@@ -3,6 +3,7 @@ package it.guiduz.seniorcare.guard
 import android.Manifest
 import android.app.Application
 import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioManager
@@ -10,15 +11,25 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Looper
+import android.provider.Settings
 import android.telecom.Call
 import android.telecom.CallScreeningService
+import android.telecom.PhoneAccount
+import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.telephony.SmsManager
 import android.telephony.TelephonyManager
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import it.guiduz.seniorcare.SeniorCareApp
 import it.guiduz.seniorcare.core.AlertKind
 import it.guiduz.seniorcare.core.AppSettings
 import it.guiduz.seniorcare.core.EventHistory
+import it.guiduz.seniorcare.core.EventLog
+import it.guiduz.seniorcare.core.EventType
+import it.guiduz.seniorcare.core.JsonStore
+import it.guiduz.seniorcare.core.PhoneStatus
 import it.guiduz.seniorcare.core.SosResult
 import it.guiduz.seniorcare.core.TrustedContact
 import it.guiduz.seniorcare.core.UnknownCallerPolicy
@@ -27,6 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,6 +52,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowCallScreeningService
 import org.robolectric.shadows.ShadowMediaPlayer
@@ -47,6 +60,7 @@ import org.robolectric.shadows.ShadowSettings
 import org.robolectric.shadows.ShadowSubscriptionManager
 import org.robolectric.shadows.util.DataSource
 import org.robolectric.util.ReflectionHelpers
+import java.io.IOException
 
 @RunWith(RobolectricTestRunner::class)
 abstract class GuardTest {
@@ -110,7 +124,8 @@ class LoudRingerTest : GuardTest() {
         Thread.sleep(100)
         line.value = TelephonyManager.CALL_STATE_OFFHOOK
         eventually("ripristino") { saved() == null }
-        assertEquals(AudioManager.RINGER_MODE_SILENT, audio.ringerMode)
+        // Rimettere "silenzioso" accenderebbe il Non disturbare.
+        assertEquals(AudioManager.RINGER_MODE_VIBRATE, audio.ringerMode)
         assertEquals(2, audio.getStreamVolume(ring))
     }
 
@@ -175,6 +190,54 @@ class LoudRingerTest : GuardTest() {
     }
 }
 
+class RestoreRingerTest : GuardTest() {
+    private fun dndOn() {
+        shadowOf(notifications).setNotificationPolicyAccessGranted(true)
+        notifications.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+        audio.setStreamVolume(AudioManager.STREAM_RING, 0, 0)
+    }
+
+    @Test fun `da Android 15 non tocca il Non disturbare e dice la verita`() {
+        dndOn()
+        assertFalse(container.phoneMonitor.restoreRinger())
+        assertEquals(NotificationManager.INTERRUPTION_FILTER_PRIORITY, notifications.currentInterruptionFilter)
+        assertTrue(audio.getStreamVolume(AudioManager.STREAM_RING) > 0)
+    }
+
+    @Config(sdk = [34])
+    @Test fun `prima di Android 15 lo spegne`() {
+        dndOn()
+        assertTrue(container.phoneMonitor.restoreRinger())
+    }
+}
+
+/** Memoria del telefono piena: niente si salva, tutto deve continuare. */
+class DiskFullTest : GuardTest() {
+    private val broken = object : DataStore<Preferences> {
+        override val data = flowOf(emptyPreferences())
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
+            transform(emptyPreferences())
+            throw IOException("ENOSPC")
+        }
+    }
+
+    @Test fun `il diario non lancia`() = runBlocking {
+        EventLog(JsonStore(broken, "events", EventHistory.serializer(), EventHistory())) { 0 }.add(EventType.SOS, "x")
+    }
+
+    @Test fun `lo stato resta in memoria e la suoneria si alza lo stesso`() = runBlocking {
+        val runtime = RuntimeStore(JsonStore(broken, "runtime", RuntimeState.serializer(), RuntimeState()))
+        audio.setStreamVolume(AudioManager.STREAM_RING, 1, 0)
+        val line = MutableStateFlow(TelephonyManager.CALL_STATE_RINGING)
+        assertTrue(LoudRinger(container, runtime, line).ringLoud(100))
+        assertEquals(1, runtime.current().ringToRestore!!.volume)
+        assertEquals(audio.getStreamMaxVolume(AudioManager.STREAM_RING), audio.getStreamVolume(AudioManager.STREAM_RING))
+        Thread.sleep(100)
+        line.value = TelephonyManager.CALL_STATE_IDLE
+        eventually("ripristino") { audio.getStreamVolume(AudioManager.STREAM_RING) == 1 }
+    }
+}
+
 class SosTest : GuardTest() {
     @Test fun `gli SMS partono anche se la chiamata fallisce`() = runBlocking {
         grant(Manifest.permission.SEND_SMS)
@@ -197,6 +260,47 @@ class SosTest : GuardTest() {
         assertTrue(call.extras.getBoolean(TelecomManager.EXTRA_START_CALL_WITH_SPEAKERPHONE))
     }
 
+    @Test fun `con due SIM e nessuna predefinita ne sceglie una`() = runBlocking {
+        grant(Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE)
+        val telecom = app.getSystemService(TelecomManager::class.java)
+        val sims = listOf("sim1", "sim2").map { PhoneAccountHandle(ComponentName(app, "sim"), it) }
+        sims.forEach {
+            telecom.registerPhoneAccount(
+                PhoneAccount.builder(it, it.id).setCapabilities(PhoneAccount.CAPABILITY_CALL_PROVIDER).build(),
+            )
+            ReflectionHelpers.callInstanceMethod<Any>(
+                telecom, "enablePhoneAccount",
+                ReflectionHelpers.ClassParameter.from(PhoneAccountHandle::class.java, it),
+                ReflectionHelpers.ClassParameter.from(Boolean::class.javaPrimitiveType, true),
+            )
+        }
+        assertEquals(SosResult.CALLING, container.phoneActions.triggerSos())
+        val extras = shadowOf(telecom).allOutgoingCalls.single().extras
+        @Suppress("DEPRECATION")
+        assertEquals(sims[0], extras.getParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE))
+    }
+
+    @Test fun `chi non risulta familiare non riceve nulla`() = runBlocking {
+        grant(Manifest.permission.SEND_SMS, Manifest.permission.CALL_PHONE)
+        container.settings.update { it.copy(contacts = listOf(maria.copy(isCaregiver = false))) }
+        assertEquals(SosResult.DIALER_112, container.phoneActions.triggerSos())
+        Thread.sleep(300)
+        assertNull(sms.lastSentMultipartTextMessageParams)
+    }
+
+    @Test fun `in modalita aereo la chiamata fallisce subito e gli SMS restano in coda`() = runBlocking {
+        grant(Manifest.permission.SEND_SMS, Manifest.permission.CALL_PHONE)
+        Settings.Global.putInt(app.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 1)
+        assertEquals(SosResult.FAILED, container.phoneActions.triggerSos())
+        eventually("coda") { container.guardian.runtime.current().smsQueue.size == 2 }
+        assertTrue(shadowOf(app.getSystemService(TelecomManager::class.java)).allOutgoingCalls.isEmpty())
+    }
+
+    @Test fun `aprire il 112 sospende il blocco`() {
+        container.phoneActions.call("112")
+        eventually("pausa") { container.guardian.runtime.current().blockingPausedUntil > System.currentTimeMillis() }
+    }
+
     @Test fun `senza contatti apre il tastierino con 112`() = runBlocking {
         container.settings.update { it.copy(contacts = emptyList()) }
         assertEquals(SosResult.DIALER_112, container.phoneActions.triggerSos())
@@ -216,14 +320,25 @@ class SosTest : GuardTest() {
 class AlertPresenterTest : GuardTest() {
     private val presenter = AlertPresenter(app)
 
-    @Test fun `con il permesso apre lo schermo intero`() {
+    @Test fun `con il permesso apre lo schermo intero`() = runBlocking {
         ShadowSettings.setCanDrawOverlays(true)
         assertTrue(presenter.show(AlertKind.BATTERY_LOW))
         assertEquals(AlertActivity::class.java.name, shadowOf(app).nextStartedActivity.component!!.className)
+        // Se il produttore scarta l'avvio in silenzio resta la notifica, che suona.
+        assertEquals(1, shadowOf(notifications).size())
+    }
+
+    @Test fun `se lo schermo intero si apre la notifica tace e sparisce alla chiusura`() = runBlocking {
+        ShadowSettings.setCanDrawOverlays(true)
+        val alert = Robolectric.buildActivity(AlertActivity::class.java, AlertActivity.intent(app, AlertKind.CHECK_IN)).setup()
+        assertTrue(presenter.show(AlertKind.CHECK_IN))
+        assertNull(shadowOf(notifications).allNotifications.single().fullScreenIntent)
+        alert.get().finish()
+        alert.pause()
         assertEquals(0, shadowOf(notifications).size())
     }
 
-    @Test fun `senza permesso usa la notifica e poi la toglie`() {
+    @Test fun `senza permesso usa la notifica e poi la toglie`() = runBlocking {
         ShadowSettings.setCanDrawOverlays(false)
         presenter.show(AlertKind.BATTERY_LOW)
         assertNull(shadowOf(app).nextStartedActivity)
@@ -243,17 +358,58 @@ class GuardianTest : GuardTest() {
         battery(5)
         List(10) { async(Dispatchers.Default) { container.guardian.check() } }.awaitAll()
         assertEquals(1, events().count { it.text.contains("5%") })
-        assertEquals(1, container.guardian.runtime.current().smsCount)
+        assertEquals(2, container.guardian.runtime.current().smsQueue.size)
         assertTrue(sms.lastSentMultipartTextMessageParams.parts.joinToString("").contains("5%"))
         assertTrue(shadowOf(app.getSystemService(android.app.AlarmManager::class.java)).scheduledAlarms.isNotEmpty())
     }
 
     @Test fun `tetto giornaliero agli SMS automatici`() = runBlocking {
         grant(Manifest.permission.SEND_SMS)
-        repeat(9) { container.guardian.sms.sendAlert(10, "prova") }
-        assertEquals(6, container.guardian.runtime.current().smsCount)
-        container.guardian.sms.sendAlert(11, "prova")
-        assertEquals(1, container.guardian.runtime.current().smsCount)
+        val sender = container.guardian.sms
+        val runtime = container.guardian.runtime
+        // Quelli falliti non contano.
+        sender.sendAlert(SmsKind.BATTERY, "prova")
+        runtime.current().smsQueue.forEach { sender.onOutcome(it.id, 1, sent = false) }
+        assertEquals(0, runtime.current().smsCount)
+        assertEquals(2, runtime.current().smsQueue.size)
+        runtime.update { it.copy(smsQueue = emptyList()) }
+
+        repeat(9) {
+            sender.sendAlert(SmsKind.BATTERY, "prova")
+            runtime.current().smsQueue.forEach { sender.onOutcome(it.id, 1, sent = true) }
+        }
+        assertEquals(6, runtime.current().smsCount)
+        sender.sendAlert(SmsKind.INACTIVITY, "prova")
+        assertEquals(2, runtime.current().smsQueue.size)
+    }
+
+    @Test fun `una domanda che nessuno ha visto non avvia il conto`() = runBlocking {
+        shadowOf(notifications).setNotificationsEnabled(false)
+        container.settings.update {
+            it.copy(inactivityCheckEnabled = true, inactivityHours = 1, dayStartHour = 0, dayEndHour = 24)
+        }
+        val old = System.currentTimeMillis() - 5 * HOUR
+        container.guardian.runtime.update {
+            it.copy(inactivity = InactivityState(old), lastObservedAt = System.currentTimeMillis())
+        }
+        container.guardian.observing = true
+        repeat(3) { container.guardian.check() }
+        container.guardian.observing = false
+        assertEquals(InactivityState(old), container.guardian.runtime.current().inactivity)
+        assertEquals(1, events().size)
+    }
+
+    @Test fun `durante una telefonata la batteria critica manda SMS e aspetta per lo schermo`() = runBlocking {
+        grant(Manifest.permission.SEND_SMS)
+        battery(5)
+        audio.mode = AudioManager.MODE_IN_CALL
+        container.guardian.check()
+        assertEquals(2, container.guardian.runtime.current().smsQueue.size)
+        assertEquals(0, shadowOf(notifications).size())
+        audio.mode = AudioManager.MODE_NORMAL
+        container.guardian.check()
+        assertEquals(1, shadowOf(notifications).size())
+        assertEquals(2, container.guardian.runtime.current().smsQueue.size)
     }
 
     @Test fun `la prima attivazione e una lunga assenza non fanno scattare il controllo`() = runBlocking {
@@ -276,11 +432,15 @@ class GuardianTest : GuardTest() {
         val day = DayWindow(8, 21, zone)
         val noon = 12 * HOUR
         val s = AppSettings()
-        assertEquals(noon + 15 * MINUTE, nextCheck(noon, day, RuntimeState(), s))
-        assertEquals(noon + 5 * MINUTE, nextCheck(noon, day, RuntimeState(airplane = AirplaneState(noon)), s))
-        assertEquals(32 * HOUR, nextCheck(22 * HOUR, day, RuntimeState(), s))
-        val asked = RuntimeState(inactivity = InactivityState(1, checkInAt = 22 * HOUR))
-        assertEquals(22 * HOUR + 15 * MINUTE, nextCheck(22 * HOUR, day, asked, s))
+        fun next(at: Long, state: RuntimeState = RuntimeState(), battery: Int = 80, busy: Boolean = false) =
+            nextCheck(at, day, state, s, PhoneStatus(batteryPercent = battery), busy)
+        assertEquals(noon + 15 * MINUTE, next(noon))
+        assertEquals(noon + MINUTE, next(noon, busy = true))
+        assertEquals(noon + 5 * MINUTE, next(noon, RuntimeState(airplane = AirplaneState(noon))))
+        assertEquals(32 * HOUR, next(22 * HOUR))
+        assertEquals(22 * HOUR + 45 * MINUTE, next(22 * HOUR, battery = 29))
+        val asked = RuntimeState(inactivity = InactivityState(1, checkInAt = 22 * HOUR, lastAskedAt = 22 * HOUR))
+        assertEquals(22 * HOUR + 5 * MINUTE, next(22 * HOUR, asked))
     }
 
     @Test fun `il servizio si ferma se la configurazione non risulta completa`() {

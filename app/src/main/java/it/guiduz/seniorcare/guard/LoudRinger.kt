@@ -1,19 +1,20 @@
 package it.guiduz.seniorcare.guard
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.NotificationManager
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.RingtoneManager
 import android.os.Build
+import android.telecom.TelecomManager
 import android.telephony.PhoneStateListener
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
 import android.util.Log
 import androidx.annotation.RequiresApi
 import it.guiduz.seniorcare.AppContainer
-import it.guiduz.seniorcare.core.JsonStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -30,7 +31,7 @@ import kotlin.math.roundToInt
 /** Alza la suoneria per la chiamata di un familiare e la rimette com'era quando smette di squillare. */
 internal class LoudRinger(
     private val container: AppContainer,
-    private val runtime: JsonStore<RuntimeState>,
+    private val runtime: RuntimeStore,
     private val callStates: Flow<Int> = callStates(container.context),
 ) {
     private val context = container.context
@@ -45,6 +46,8 @@ internal class LoudRinger(
         watch?.cancelAndJoin()
         val hadDnd = dndActive()
         val raised = raise(volumePercent)
+        // Se il processo viene congelato o ucciso durante lo squillo, il volume torna comunque com'era.
+        scheduleRestore()
         watch = container.launchSafely {
             try {
                 followRinging(volumePercent, hadDnd)
@@ -58,7 +61,20 @@ internal class LoudRinger(
     }
 
     /** Rimedia a un ripristino mancato perché il processo è morto durante lo squillo. */
-    suspend fun restoreLeftover() = mutex.withLock { if (watch?.isActive != true) restore() }
+    suspend fun restoreLeftover() = mutex.withLock { if (watch?.isActive != true && !context.inPhoneCall()) restore() }
+
+    /** Alla sveglia di sicurezza. */
+    suspend fun restoreOverdue() = mutex.withLock {
+        if (context.inPhoneCall()) {
+            scheduleRestore()
+        } else {
+            watch?.cancelAndJoin()
+            restore()
+        }
+    }
+
+    private fun scheduleRestore() =
+        context.scheduleAlarm(CheckReceiver.ACTION_RESTORE_RINGER, System.currentTimeMillis() + MAX_RINGING)
 
     /** Vero se la chiamata in arrivo ha squillato e poi è stata accettata. */
     suspend fun awaitAnswer(): Boolean = try {
@@ -95,29 +111,40 @@ internal class LoudRinger(
 
     private suspend fun restore() {
         val saved = runtime.current().ringToRestore ?: return
+        context.cancelAlarm(CheckReceiver.ACTION_RESTORE_RINGER)
         val untouched = audio.ringerMode == AudioManager.RINGER_MODE_NORMAL &&
             audio.getStreamVolume(RING) == saved.appliedVolume
         if (untouched) {
-            attempt { audio.setStreamVolume(RING, saved.volume, 0) }
-            attempt { if (audio.ringerMode != saved.mode) audio.ringerMode = saved.mode }
-            // Prima di Android 15 uscire dal silenzioso spegne anche il Non disturbare.
+            // Uscire dal silenzioso può aver spento il Non disturbare. Da Android 15 l'app non può
+            // rimetterlo: creerebbe una regola propria, che l'anziano non saprebbe togliere.
             attempt {
-                if (saved.interruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL && !dndActive()) {
-                    notifications.setInterruptionFilter(saved.interruptionFilter)
-                }
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM && !dndActive() &&
+                    saved.interruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL
+                ) notifications.setInterruptionFilter(saved.interruptionFilter)
             }
+            attempt { audio.setStreamVolume(RING, saved.volume, 0) }
+            // Per un'app chiedere "silenzioso" accende il Non disturbare: la vibrazione no.
+            val mode = if (saved.mode == AudioManager.RINGER_MODE_SILENT && !dndActive()) {
+                AudioManager.RINGER_MODE_VIBRATE
+            } else {
+                saved.mode
+            }
+            attempt { if (audio.ringerMode != mode) audio.ringerMode = mode }
         }
+        saved.alarmVolume?.let { attempt { audio.setStreamVolume(ALARM, it, 0) } }
         runtime.update { it.copy(ringToRestore = null) }
     }
 
     private suspend fun followRinging(volumePercent: Int, hadDnd: Boolean) {
         try {
+            // Con una telefonata già in corso c'è l'avviso di chiamata: suonare coprirebbe la voce.
+            val inCall = callStates.first() == TelephonyManager.CALL_STATE_OFFHOOK || audioInCall()
             if (!awaitRinging()) return
             withTimeoutOrNull(MAX_RINGING) {
-                if (hadDnd || dndActive()) {
+                if (!inCall && (hadDnd || dndActive())) {
                     // Il Non disturbare può lasciar passare i preferiti: si suona solo se il telefono tace.
                     delay(SYSTEM_RING_DELAY)
-                    if (!systemIsRinging()) playUntilRingEnds(volumePercent)
+                    if (!systemIsRinging() && !audioInCall()) playUntilRingEnds(volumePercent)
                 }
                 awaitRingEnd()
             }
@@ -132,17 +159,23 @@ internal class LoudRinger(
         val uri = RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_RINGTONE)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
         val ringtone = RingtoneManager.getRingtone(context, uri) ?: return
-        val previous = audio.getStreamVolume(ALARM)
         val target = (audio.getStreamMaxVolume(ALARM) * volumePercent / 100f).roundToInt()
+        // Salvato prima di alzarlo: lo rimette a posto restore(), anche se il processo muore qui.
+        runtime.update { state ->
+            val saved = state.ringToRestore ?: SavedRinger(
+                audio.ringerMode, audio.getStreamVolume(RING), notifications.currentInterruptionFilter,
+                appliedVolume = audio.getStreamVolume(RING),
+            )
+            state.copy(ringToRestore = saved.copy(alarmVolume = saved.alarmVolume ?: audio.getStreamVolume(ALARM)))
+        }
         try {
-            attempt { if (previous < target) audio.setStreamVolume(ALARM, target, 0) }
+            attempt { if (audio.getStreamVolume(ALARM) < target) audio.setStreamVolume(ALARM, target, 0) }
             ringtone.audioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
             ringtone.isLooping = true
             ringtone.play()
             withTimeoutOrNull(MAX_PLAY) { awaitRingEnd() }
         } finally {
             ringtone.stop()
-            attempt { if (previous < target) audio.setStreamVolume(ALARM, previous, 0) }
         }
     }
 
@@ -154,6 +187,9 @@ internal class LoudRinger(
     private suspend fun awaitRingEnd() = callStates.first { it != TelephonyManager.CALL_STATE_RINGING }
 
     private fun dndActive() = notifications.dndActive()
+
+    private fun audioInCall() =
+        audio.mode == AudioManager.MODE_IN_CALL || audio.mode == AudioManager.MODE_IN_COMMUNICATION
 
     private fun systemIsRinging() = audio.activePlaybackConfigurations.any {
         it.audioAttributes.usage == AudioAttributes.USAGE_NOTIFICATION_RINGTONE
@@ -180,6 +216,16 @@ internal class LoudRinger(
 
 internal fun NotificationManager.dndActive() =
     currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL
+
+/** Una telefonata che squilla o è in corso (non le videochiamate delle altre app). */
+@SuppressLint("MissingPermission") // controllato con hasPermission
+internal fun Context.inPhoneCall(): Boolean {
+    if (hasPermission(Manifest.permission.READ_PHONE_STATE)) {
+        runCatching { return getSystemService(TelecomManager::class.java).isInCall }
+    }
+    val mode = getSystemService(AudioManager::class.java).mode
+    return mode == AudioManager.MODE_RINGTONE || mode == AudioManager.MODE_IN_CALL
+}
 
 /** Stati della linea; il primo valore è quello corrente. Da Android 12 serve READ_PHONE_STATE. */
 private fun callStates(context: Context): Flow<Int> = callbackFlow {
