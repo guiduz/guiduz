@@ -1,10 +1,12 @@
 package it.guiduz.seniorcare.setup
 
+import android.Manifest
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,6 +53,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.withResumed
 import it.guiduz.seniorcare.R
 import it.guiduz.seniorcare.core.TrustedContact
 import it.guiduz.seniorcare.ui.SeniorColors
@@ -64,6 +69,8 @@ private val DraftSaver = Saver<ContactDraft?, String>(
     restore = { Json.decodeFromString(ContactDraft.serializer(), it) },
 )
 
+private enum class PhotoProblem { UNREADABLE, NO_PICKER }
+
 /** Elenco e scheda di modifica. [frame] è la pagina attorno all'elenco: passo guidato o impostazioni. */
 @Composable
 fun PeopleRoute(
@@ -77,18 +84,38 @@ fun PeopleRoute(
     var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     var pickFailed by rememberSaveable { mutableStateOf(false) }
+    var askedContacts by rememberSaveable { mutableStateOf(false) }
+    var explaining by rememberSaveable { mutableStateOf(false) }
+    var photoProblem by rememberSaveable { mutableStateOf<PhotoProblem?>(null) }
+    var confirmingSave by rememberSaveable { mutableStateOf(false) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val firstIsCaregiver = contacts.none { it.isCaregiver }
 
     val pickPhone = rememberLauncherForActivityResult(PickPhone()) { uri ->
         if (uri != null) scope.launch {
             val picked = context.readPickedPhone(uri)
             pickFailed = picked == null
-            if (picked != null) draft = picked.copy(isCaregiver = firstIsCaregiver)
+            if (picked != null) {
+                draft = picked.draft.copy(isCaregiver = firstIsCaregiver)
+                photoProblem = PhotoProblem.UNREADABLE.takeIf { picked.photoFailed }
+            }
         }
+    }
+    fun openContacts() {
+        beforeLeaving()
+        pickFailed = !tryOpen { pickPhone.launch(Unit) }
+    }
+    // Concesso o no, si prosegue: senza permesso manca solo la foto. La risposta arriva prima di
+    // onResume, che annulla il lasciapassare del PIN: la rubrica va aperta subito dopo.
+    val askContacts = rememberLauncherForActivityResult(RequestPermission()) {
+        askedContacts = true
+        scope.launch { lifecycle.withResumed { openContacts() } }
     }
     val pickPhoto = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
-            context.savePhoto(uri)?.let { path -> draft = draft?.copy(photoPath = path) }
+            val path = context.savePhoto(uri)
+            photoProblem = PhotoProblem.UNREADABLE.takeIf { path == null }
+            if (path != null) draft = draft?.copy(photoPath = path)
         }
     }
 
@@ -96,31 +123,50 @@ fun PeopleRoute(
     if (current != null) {
         val close = {
             draft = null
+            photoProblem = null
+        }
+        val contact = current.toContact(current.id ?: remember { UUID.randomUUID().toString() })
+        val save = {
+            onChange { it.upsert(contact) }
+            close()
         }
         BackHandler(onBack = close)
         ContactEditor(
             draft = current,
             errors = ContactRules.validate(current, contacts),
+            photoProblem = when (photoProblem) {
+                PhotoProblem.UNREADABLE -> stringResource(R.string.setup_people_photo_unreadable)
+                PhotoProblem.NO_PICKER -> stringResource(R.string.setup_people_photo_no_picker)
+                null -> null
+            },
             onChange = { draft = it },
             onPickPhoto = {
                 beforeLeaving()
-                tryOpen { pickPhoto.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
+                val opened = tryOpen { pickPhoto.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
+                photoProblem = PhotoProblem.NO_PICKER.takeIf { !opened }
             },
             onSave = {
-                val contact = current.toContact(current.id ?: UUID.randomUUID().toString())
-                onChange { it.upsert(contact) }
-                close()
+                if (losesLastCaregiver(contacts, contacts.upsert(contact))) confirmingSave = true else save()
             },
             onCancel = close,
         )
+        if (confirmingSave) {
+            ConfirmDialog(
+                title = stringResource(R.string.setup_people_last_title),
+                text = stringResource(R.string.setup_people_last_text),
+                confirm = R.string.setup_people_last_confirm,
+                dangerous = true,
+                onDismiss = { confirmingSave = false },
+                onConfirm = save,
+            )
+        }
     } else {
         frame {
             if (pickFailed) Notice(stringResource(R.string.setup_people_pick_failed), Tone.WARNING)
             PeopleList(
                 contacts = contacts,
                 onPick = {
-                    beforeLeaving()
-                    pickFailed = !tryOpen { pickPhone.launch(Unit) }
+                    if (askedContacts || context.isGranted(PermissionItem.CONTACTS)) openContacts() else explaining = true
                 },
                 onAdd = { draft = ContactDraft(isCaregiver = firstIsCaregiver) },
                 onEdit = { draft = it.toDraft() },
@@ -130,10 +176,26 @@ fun PeopleRoute(
         }
     }
 
+    if (explaining) {
+        ConfirmDialog(
+            title = stringResource(R.string.setup_people_ask_title),
+            text = stringResource(R.string.setup_people_ask_text),
+            confirm = R.string.setup_people_ask_confirm,
+            dismiss = R.string.setup_people_ask_decline,
+            onDismiss = { explaining = false },
+            onDecline = ::openContacts,
+            onConfirm = { if (!tryOpen { askContacts.launch(Manifest.permission.READ_CONTACTS) }) openContacts() },
+        )
+    }
+
     contacts.find { it.id == deleting }?.let { contact ->
         ConfirmDialog(
             title = stringResource(R.string.setup_people_delete_title, contact.name),
-            text = stringResource(R.string.setup_people_delete_text),
+            text = listOfNotNull(
+                stringResource(R.string.setup_people_last_text)
+                    .takeIf { losesLastCaregiver(contacts, contacts.without(contact.id)) },
+                stringResource(R.string.setup_people_delete_text),
+            ).joinToString("\n\n"),
             confirm = R.string.setup_delete,
             dangerous = true,
             onDismiss = { deleting = null },
@@ -217,6 +279,7 @@ fun ContactEditor(
     errors: Set<ContactError>,
     onChange: (ContactDraft) -> Unit,
     onPickPhoto: () -> Unit,
+    photoProblem: String? = null,
     onSave: () -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -270,6 +333,7 @@ fun ContactEditor(
                 Body(stringResource(R.string.setup_people_photo_text), Modifier.weight(1f))
             }
             SecondaryButton(R.string.setup_people_photo_pick, Icons.Filled.Photo, onClick = onPickPhoto)
+            if (photoProblem != null) StatusLine(photoProblem, Tone.WARNING)
             if (draft.photoPath != null) {
                 TextButton({ onChange(draft.copy(photoPath = null)) }) {
                     Text(stringResource(R.string.setup_people_photo_remove))

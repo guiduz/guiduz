@@ -52,8 +52,13 @@ fun AppSettings.withPin(secret: PinSecret) = copy(pinHash = secret.hash, pinSalt
 @Serializable
 data class PinAttempts(val failures: Int = 0, val lockedUntil: Long = 0) {
     fun remainingMillis(now: Long): Long =
-        // Il tetto evita un blocco infinito se l'orologio viene portato indietro.
         (lockedUntil - now).coerceIn(0, waitFor(failures))
+
+    /** Se l'orologio è tornato indietro, l'attesa riparte da [now] invece di durare fino alla vecchia data. */
+    fun rebased(now: Long): PinAttempts {
+        val wait = waitFor(failures)
+        return if (lockedUntil - now > wait) copy(lockedUntil = now + wait) else this
+    }
 
     fun afterFailure(now: Long): PinAttempts {
         val count = failures + 1

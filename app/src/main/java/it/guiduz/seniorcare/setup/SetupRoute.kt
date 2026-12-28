@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -27,6 +28,7 @@ import it.guiduz.seniorcare.core.TrustedContact
 import it.guiduz.seniorcare.guard.GuardianService
 import it.guiduz.seniorcare.home.AlertActivity
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.ZoneId
 
@@ -61,11 +63,12 @@ fun SetupRoute(settings: AppSettings, onExit: () -> Unit) {
     val exit by rememberUpdatedState(onExit)
     val actions = remember(container) { SetupActions(container) { exit() } }
     SetupTheme {
-        if (settings.setupCompleted) LockedSettings(settings, actions, onExit) else SetupWizard(settings, actions)
+        if (settings.setupCompleted) LockedSettings(settings, actions) { exit() } else SetupWizard(settings, actions)
     }
 }
 
 private const val TRIP_LIMIT = 5 * 60_000L
+private const val TRIP_START_LIMIT = 3_000L
 
 @Composable
 private fun LockedSettings(settings: AppSettings, actions: SetupActions, onExit: () -> Unit) {
@@ -74,23 +77,35 @@ private fun LockedSettings(settings: AppSettings, actions: SetupActions, onExit:
     var tripUntil by rememberSaveable { mutableLongStateOf(0L) }
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val hasPin by rememberUpdatedState(settings.pinHash != null)
 
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             val now = SystemClock.elapsedRealtime()
+            // L'anziano che riapre l'app deve trovare la Home con l'SOS, non la richiesta del PIN.
+            fun leave() {
+                unlocked = false
+                onExit()
+            }
             when (event) {
                 Lifecycle.Event.ON_STOP -> {
                     val rotating = context.findActivity()?.isChangingConfigurations == true
-                    if (hasPin && !rotating && now > tripUntil) unlocked = false
+                    if (!rotating && now > tripUntil) leave()
                 }
-                Lifecycle.Event.ON_START -> if (hasPin && tripUntil in 1..<now) unlocked = false
+                Lifecycle.Event.ON_START -> if (tripUntil in 1..<now) leave()
                 Lifecycle.Event.ON_RESUME -> tripUntil = 0
                 else -> Unit
             }
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
+    }
+
+    // Se la schermata esterna non si è aperta siamo ancora in primo piano: il lasciapassare decade.
+    LaunchedEffect(tripUntil) {
+        if (tripUntil > 0) {
+            delay(TRIP_START_LIMIT)
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) tripUntil = 0
+        }
     }
 
     val secret = settings.pinSecret

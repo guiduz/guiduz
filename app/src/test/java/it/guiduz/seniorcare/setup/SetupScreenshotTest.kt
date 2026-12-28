@@ -81,7 +81,8 @@ class SetupScreenshotTest {
         shot("2_persone_testo_grande", tall = true, fontScale = 1.3f) { People(settings.contacts) }
         shot("2_modifica", tall = true) {
             ContactEditor(
-                ContactDraft("l", "Luca", "06 1234567", isCaregiver = true), emptySet(), {}, {}, {}, {},
+                ContactDraft("l", "Luca", "06 1234567", isCaregiver = true), emptySet(), {}, {},
+                stringResource(R.string.setup_people_photo_unreadable), {}, {},
             )
         }
         shot("3_autorizzazioni") { Permissions() }
@@ -117,6 +118,10 @@ class SetupScreenshotTest {
         section("internet", R.string.setup_internet_title) { InternetSection(settings) {} }
         section("inattivita", R.string.setup_inactivity_title, tall = true) { InactivitySection(settings) {} }
         section("sms", R.string.setup_sms_title, tall = true) { SmsSection(settings, {}, null) {} }
+        val smsOff = settings.copy(smsAlertsEnabled = false)
+        section("batteria_sms_spenti", R.string.setup_battery_title) { BatterySection(smsOff) {} }
+        section("inattivita_sms_spenti", R.string.setup_inactivity_title) { InactivitySection(smsOff) {} }
+        shot("elenco_sms_spenti") { SettingsList(smsOff, 3, {}, {}) }
         section("voce", R.string.setup_voice_title) { VoiceSection(settings) {} }
         section("prova", R.string.setup_try_title) { TrySection {} }
         section("diario", R.string.setup_diary_title) {

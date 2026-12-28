@@ -30,14 +30,20 @@ class PickPhone : ActivityResultContract<Unit, Uri?>() {
         intent?.data.takeIf { resultCode == Activity.RESULT_OK }
 }
 
+class PickedPhone(val draft: ContactDraft, val photoFailed: Boolean)
+
 /** Legge la voce scelta; nullo se la rubrica non risponde. */
-suspend fun Context.readPickedPhone(uri: Uri): ContactDraft? = withContext(Dispatchers.IO) {
+suspend fun Context.readPickedPhone(uri: Uri): PickedPhone? = withContext(Dispatchers.IO) {
     runCatching {
         val columns = arrayOf(Phone.DISPLAY_NAME, Phone.NUMBER, Phone.PHOTO_URI)
         contentResolver.query(uri, columns, null, null, null)?.use { row ->
             if (!row.moveToFirst()) return@use null
-            val photo = row.getString(2)?.let { savePhoto(it.toUri()) }
-            ContactDraft(name = row.getString(0).orEmpty(), phone = row.getString(1).orEmpty(), photoPath = photo)
+            val source = row.getString(2)
+            val photo = source?.let { savePhoto(it.toUri()) }
+            PickedPhone(
+                ContactDraft(name = row.getString(0).orEmpty(), phone = row.getString(1).orEmpty(), photoPath = photo),
+                photoFailed = source != null && photo == null,
+            )
         }
     }.getOrNull()
 }

@@ -50,6 +50,13 @@ class ContactRulesTest {
         assertEquals("mr", all.without("l").ids())
     }
 
+    @Test fun `riconosce quando sparisce l'ultimo familiare`() {
+        assertTrue(losesLastCaregiver(all, all.without("m")))
+        assertTrue(losesLastCaregiver(all, all.upsert(maria.copy(isCaregiver = false))))
+        assertFalse(losesLastCaregiver(all, all.without("l")))
+        assertFalse(losesLastCaregiver(listOf(luca), emptyList()))
+    }
+
     @Test fun `sposta di un posto e si ferma ai bordi`() {
         assertEquals("lmr", all.move("l", up = true).ids())
         assertEquals("mrl", all.move("l", up = false).ids())
