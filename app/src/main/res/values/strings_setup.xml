@@ -234,9 +234,7 @@
     <string name="setup_sms_test_confirm">Destinatari: %1$s\n\nTesto: %2$s\n\nIl costo dipende dal piano tariffario.</string>
     <string name="setup_sms_test_body">SeniorCare - %1$s: questo è un SMS di prova. Va tutto bene, non serve fare nulla.</string>
     <string name="setup_sms_test_sent">SMS di prova in partenza. Chiedi ai familiari se è arrivato.</string>
-    <string name="setup_sms_test_failed">SMS di prova non inviato. Controlla la SIM e il credito.</string>
     <string name="setup_sms_test_denied">Manca l\'autorizzazione per gli SMS. Concedila in \"Autorizzazioni\".</string>
-    <string name="setup_sms_test_logged">SMS di prova: invio ai familiari richiesto</string>
 
     <string name="setup_voice_title">Voce negli avvisi</string>
     <string name="setup_voice_enabled">Leggi gli avvisi a voce</string>
