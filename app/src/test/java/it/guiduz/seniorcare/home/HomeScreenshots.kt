@@ -127,6 +127,11 @@ class HomeScreenshots {
     }
     @Test @Config(qualifiers = LAND) fun alertCheckInLandscape() = alert(AlertKind.CHECK_IN, "_orizzontale")
 
+    @Test @Config(qualifiers = SMALL) fun alertPreview() = capture("avviso_prova") {
+        AlertScreen(AlertKind.CHECK_IN, {}, {}, {}, preview = true)
+    }
+    @Test @Config(qualifiers = SMALL) fun sosCallingSmall() = sos("sos_chiamata_piccola", SosPhase.Done(SosResult.CALLING))
+
     private companion object {
         const val SMALL = "it-w360dp-h640dp-xhdpi"
         const val LAND = "it-w740dp-h360dp-land-xhdpi"

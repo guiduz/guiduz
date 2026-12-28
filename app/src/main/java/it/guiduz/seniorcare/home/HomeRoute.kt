@@ -1,8 +1,12 @@
 package it.guiduz.seniorcare.home
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
+import android.media.AudioManager
+import android.os.SystemClock
 import android.speech.RecognizerIntent
+import android.telecom.TelecomManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,6 +40,7 @@ fun HomeRoute(settings: AppSettings, onOpenSetup: () -> Unit) {
     LifecycleResumeEffect(Unit) {
         // Si torna qui anche dai pannelli di sistema e dopo aver installato o tolto app.
         container.phoneMonitor.refresh()
+        SosSession.shared.dismissStale()
         whatsAppInstalled = Intents.whatsApp(context) != null
         voiceAvailable = Intents.speech(context).resolveActivity(context.packageManager) != null
         onPauseOrDispose {}
@@ -149,6 +154,21 @@ fun startSos(context: Context) {
     SosSession.shared.start(container.scope) { container.phoneActions.triggerSos() }
 }
 
+/** Vero se la chiamata SOS è ancora in piedi: ripeterla farebbe cadere o raddoppiare la prima. */
+@SuppressLint("MissingPermission") // senza READ_PHONE_STATE resta il messaggio
+private fun returnToOngoingCall(context: Context, phase: SosPhase): Boolean {
+    if ((phase as? SosPhase.Done)?.result != SosResult.CALLING) return false
+    // Fra la richiesta e il cambio di modalità audio passa qualche secondo.
+    val justStarted = SystemClock.elapsedRealtime() - phase.at < CALL_SETUP_MS
+    val busy = context.getSystemService(AudioManager::class.java).mode != AudioManager.MODE_NORMAL
+    if (!justStarted && !busy) return false
+    runCatching { context.getSystemService(TelecomManager::class.java).showInCallScreen(false) }
+    Toast.makeText(context.applicationContext, R.string.home_sos_call_ongoing, Toast.LENGTH_LONG).show()
+    return true
+}
+
+private const val CALL_SETUP_MS = 8_000L
+
 /** Falso solo se non si apre nemmeno la schermata di sistema. */
 fun restoreRingerOrOpenSettings(context: Context): Boolean {
     val monitor = context.container.phoneMonitor
@@ -169,7 +189,7 @@ fun ActiveSosScreen(phase: SosPhase, contactName: String?) {
     }
     SosScreen(
         phase, contactName,
-        onRetry = { startSos(context) },
+        onRetry = { if (!returnToOngoingCall(context, phase)) startSos(context) },
         onOpen112 = { Intents.openDialer112(context) },
         onClose = SosSession.shared::dismiss,
     )

@@ -147,9 +147,9 @@ fun SosScreen(
     ) {
         when (result) {
             null -> Unit
-            SosResult.CALLING -> close()
             SosResult.DIALER_112 -> { open112(true); close() }
-            SosResult.DIALER_CONTACT, SosResult.FAILED -> {
+            // Anche CALLING: il sistema accetta la chiamata ma non garantisce che parta.
+            SosResult.CALLING, SosResult.DIALER_CONTACT, SosResult.FAILED -> {
                 BigButton(
                     stringResource(R.string.home_sos_retry), Icons.Filled.Refresh, onRetry,
                     color = Color.White, contentColor = SeniorColors.Danger,
