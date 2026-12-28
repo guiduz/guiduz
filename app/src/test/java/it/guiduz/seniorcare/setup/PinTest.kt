@@ -49,7 +49,12 @@ class PinTest {
 
     @Test fun `portare indietro l'orologio non allunga l'attesa`() {
         val blocked = PinAttempts(failures = 4).afterFailure(NOW)
-        assertEquals(30_000, blocked.remainingMillis(NOW - 86_400_000))
+        val back = NOW - 86_400_000
+        val rebased = blocked.rebased(back)
+        assertEquals(listOf<Long>(30_000, 20_000, 0, 0), listOf(0, 10_000, 30_000, 60_000).map { rebased.remainingMillis(back + it) })
+        // Senza salti dell'orologio, né durante l'attesa né dopo, non si riscrive nulla.
+        listOf(0, 10_000, 30_000, 86_400_000).forEach { assertEquals(blocked, blocked.rebased(NOW + it)) }
+        assertEquals(PinAttempts(3), PinAttempts(3).rebased(back))
     }
 
     private companion object { const val NOW = 1_800_000_000_000L }

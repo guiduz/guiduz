@@ -93,13 +93,19 @@ private fun summary(section: SettingsSection, settings: AppSettings, missing: In
     SettingsSection.PEOPLE -> settings.contacts.joinToString { it.name }.ifEmpty { null }
     SettingsSection.BATTERY ->
         if (settings.batteryAlertEnabled) {
-            stringResource(R.string.setup_battery_summary, settings.batteryLowPercent, settings.batteryCriticalPercent)
+            if (settings.smsAlertsEnabled) {
+                stringResource(R.string.setup_battery_summary, settings.batteryLowPercent, settings.batteryCriticalPercent)
+            } else stringResource(R.string.setup_battery_summary_no_sms, settings.batteryLowPercent)
         } else stringResource(R.string.setup_off)
     SettingsSection.RINGER -> onOff(settings.caregiverAlwaysRings, R.string.setup_ringer_summary)
     SettingsSection.UNKNOWN -> stringResource(settings.unknownCallerPolicy.label)
     SettingsSection.INTERNET -> onOff(settings.connectivityReminderEnabled)
     SettingsSection.INACTIVITY ->
-        if (settings.inactivityCheckEnabled) hours(settings.inactivityHours) else stringResource(R.string.setup_off)
+        when {
+            !settings.inactivityCheckEnabled -> stringResource(R.string.setup_off)
+            settings.smsAlertsEnabled -> hours(settings.inactivityHours)
+            else -> stringResource(R.string.setup_inactivity_summary_no_sms, hours(settings.inactivityHours))
+        }
     SettingsSection.SMS -> onOff(settings.smsAlertsEnabled)
     SettingsSection.VOICE -> onOff(settings.speakAlerts)
     SettingsSection.PERMISSIONS ->
@@ -125,7 +131,13 @@ private val UnknownCallerPolicy.label
     }
 
 @Composable
+private fun SmsOffNotice(settings: AppSettings) {
+    if (!settings.smsAlertsEnabled) Notice(stringResource(R.string.setup_sms_off), Tone.WARNING)
+}
+
+@Composable
 fun ColumnScope.BatterySection(settings: AppSettings, update: Update) {
+    if (settings.batteryAlertEnabled) SmsOffNotice(settings)
     PaperCard {
         SwitchRow(
             stringResource(R.string.setup_battery_enabled), stringResource(R.string.setup_battery_enabled_text),
@@ -211,6 +223,7 @@ fun ColumnScope.InternetSection(settings: AppSettings, update: Update) = PaperCa
 
 @Composable
 fun ColumnScope.InactivitySection(settings: AppSettings, update: Update) {
+    SmsOffNotice(settings)
     Body(stringResource(R.string.setup_inactivity_intro))
     Notice(stringResource(R.string.setup_inactivity_honest), Tone.WARNING)
     PaperCard {

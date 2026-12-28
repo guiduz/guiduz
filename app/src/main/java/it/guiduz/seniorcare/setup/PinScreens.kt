@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
@@ -130,10 +131,12 @@ fun PinGate(secret: PinSecret, onUnlock: () -> Unit, onBack: () -> Unit) {
     var wrong by remember { mutableStateOf(false) }
 
     LaunchedEffect(attempts) {
-        now = System.currentTimeMillis()
-        while ((attempts?.remainingMillis(now) ?: 0) > 0) {
-            delay(500)
+        val current = attempts ?: return@LaunchedEffect
+        while (true) {
             now = System.currentTimeMillis()
+            if (current.rebased(now) != current) store.update { it.rebased(now) }
+            if (current.remainingMillis(now) == 0L) break
+            delay(500)
         }
     }
     PinEntryPage(
@@ -167,6 +170,7 @@ fun PinEntryPage(waitMillis: Long, wrong: Boolean, busy: Boolean, onBack: () -> 
                 onSubmit(pin)
                 pin = ""
             }
+            SecondaryButton(R.string.setup_perm_return, Icons.AutoMirrored.Filled.ArrowBack, onClick = onBack)
         },
     ) {
         Body(stringResource(R.string.setup_pin_ask))

@@ -2,10 +2,14 @@ package it.guiduz.seniorcare.setup
 
 import android.Manifest
 import android.app.Application
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.material3.Text
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
@@ -52,6 +56,7 @@ class SetupFlowTest {
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val maria = TrustedContact("m", "Maria", "333 1234567", isCaregiver = true)
     private var exits = 0
+    private var home by mutableStateOf(false)
     private val restoration by lazy { StateRestorationTester(rule) }
 
     private fun text(@StringRes id: Int, vararg args: Any) = app.getString(id, *args)
@@ -69,7 +74,7 @@ class SetupFlowTest {
         restoration.setContent {
             SeniorTheme {
                 val settings by app.container.settings.flow.collectAsState(null)
-                settings?.let { if (exits == 0) SetupRoute(it) { exits++ } }
+                settings?.let { if (home) Text("HOME") else SetupRoute(it) { exits++; home = true } }
             }
         }
         rule.waitUntil(5_000) { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().isNotEmpty() }
@@ -161,13 +166,82 @@ class SetupFlowTest {
         waitFor(R.string.setup_people_title)
     }
 
-    @Test fun `andare in background richiede di nuovo il PIN`() {
+    @Test fun `andare in background riporta alla Home`() {
         show(configured())
         enterPin("4821")
         waitFor(R.string.setup_battery_title)
+        leaveAndReturn()
+        assertHome()
+    }
+
+    @Test fun `andare in background dalla richiesta del PIN riporta alla Home`() {
+        show(configured())
+        waitFor(R.string.setup_pin_ask)
+        leaveAndReturn()
+        assertHome()
+    }
+
+    @Test fun `dalla richiesta del PIN si torna indietro col tasto grande`() {
+        show(configured())
+        tap(R.string.setup_perm_return)
+        assertHome()
+    }
+
+    @Test fun `la prima configurazione resta dov'e' andando in background`() {
+        show()
+        leaveAndReturn()
+        waitFor(R.string.setup_welcome_title)
+        assertEquals(0, exits)
+    }
+
+    @Test fun `il lasciapassare decade se la schermata esterna non si apre`() {
+        shadowOf(app).checkActivities(true)
+        show(configured())
+        enterPin("4821")
+        tap(R.string.setup_dnd_title, scroll = true)
+        tap(R.string.setup_dnd_open, scroll = true)
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(3_500)
+        rule.waitForIdle()
+        leaveAndReturn()
+        assertHome()
+    }
+
+    @Test fun `togliere l'ultimo familiare chiede conferma`() {
+        show(configured())
+        enterPin("4821")
+        tap(R.string.setup_people_title)
+        tap(R.string.setup_edit, scroll = true)
+        tap(R.string.setup_people_caregiver, scroll = true)
+        tap(R.string.setup_save)
+        waitFor(R.string.setup_people_last_text)
+        captureScreenRoboImage("build/outputs/roborazzi/setup_dialogo_ultimo_familiare.png")
+        assertEquals(1, stored().caregivers.size)
+        tap(R.string.setup_people_last_confirm)
+        eventually { stored().caregivers.isEmpty() }
+        assertEquals(1, stored().contacts.size)
+    }
+
+    @Test fun `la rubrica spiega il permesso e si apre anche senza`() {
+        show(configured())
+        enterPin("4821")
+        tap(R.string.setup_people_title)
+        tap(R.string.setup_people_pick, scroll = true)
+        waitFor(R.string.setup_people_ask_text)
+        captureScreenRoboImage("build/outputs/roborazzi/setup_dialogo_contatti.png")
+        tap(R.string.setup_people_ask_decline)
+        rule.waitForIdle()
+        assertEquals(Intent.ACTION_PICK, shadowOf(app).nextStartedActivity.action)
+    }
+
+    private fun leaveAndReturn() {
         rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        waitFor(R.string.setup_pin_ask)
+    }
+
+    private fun assertHome() {
+        rule.waitUntil(5_000) { rule.onAllNodes(hasText("HOME")).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(1, exits)
     }
 
     @Test fun `tornare da una schermata aperta dalle impostazioni non richiede il PIN`() {
@@ -180,9 +254,8 @@ class SetupFlowTest {
         rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         waitFor(R.string.setup_dnd_open)
         // Il permesso di rientro vale una volta sola.
-        rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
-        rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        waitFor(R.string.setup_pin_ask)
+        leaveAndReturn()
+        assertHome()
     }
 
     @Test fun `al quinto errore si aspetta, e l'attesa resta su disco`() {

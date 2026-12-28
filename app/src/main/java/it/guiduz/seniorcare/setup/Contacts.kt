@@ -52,6 +52,10 @@ fun List<TrustedContact>.upsert(contact: TrustedContact): List<TrustedContact> =
 
 fun List<TrustedContact>.without(id: String): List<TrustedContact> = filterNot { it.id == id }
 
+/** Vero se la modifica toglie l'ultimo familiare: niente più SMS, e l'SOS prepara solo il 112. */
+fun losesLastCaregiver(before: List<TrustedContact>, after: List<TrustedContact>) =
+    before.any { it.isCaregiver } && after.none { it.isCaregiver }
+
 /** Sposta di un posto; ai bordi la lista resta com'è. */
 fun List<TrustedContact>.move(id: String, up: Boolean): List<TrustedContact> {
     val from = indexOfFirst { it.id == id }

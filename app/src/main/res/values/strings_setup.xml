@@ -37,10 +37,14 @@
     <!-- Persone -->
     <string name="setup_people_title">Persone</string>
     <string name="setup_people_intro">Scegli chi compare sulla schermata principale. I familiari di riferimento ricevono gli SMS di avviso e le loro chiamate suonano sempre.</string>
-    <string name="setup_people_none">Serve almeno un familiare di riferimento: senza, nessuno riceve gli avvisi.</string>
+    <string name="setup_people_none">Serve almeno un familiare di riferimento: senza, nessuno riceve gli avvisi e l\'SOS prepara solo la chiamata al 112.</string>
     <string name="setup_people_pick">Scegli dalla rubrica</string>
     <string name="setup_people_add">Scrivi a mano</string>
     <string name="setup_people_pick_failed">Non riesco a leggere la rubrica. Scrivi il numero a mano.</string>
+    <string name="setup_people_ask_title">Vuoi copiare anche la foto?</string>
+    <string name="setup_people_ask_text">Android chiederà l\'accesso ai contatti: serve per la foto e per riconoscere chi chiama. Se non lo concedi, puoi aggiungere la foto dalla galleria.</string>
+    <string name="setup_people_ask_confirm">Continua</string>
+    <string name="setup_people_ask_decline">Senza foto</string>
     <string name="setup_people_new">Nuova persona</string>
     <string name="setup_people_edit">Modifica persona</string>
     <string name="setup_people_name">Nome</string>
@@ -55,10 +59,15 @@
     <string name="setup_people_photo_text">Con una foto la persona si riconosce subito.</string>
     <string name="setup_people_photo_pick">Scegli una foto</string>
     <string name="setup_people_photo_remove">Togli la foto</string>
+    <string name="setup_people_photo_unreadable">Non riesco a leggere la foto. Scegline un\'altra dalla galleria.</string>
+    <string name="setup_people_photo_no_picker">Questo telefono non apre la scelta delle foto. Puoi salvare senza.</string>
     <string name="setup_people_up">Sposta su %1$s</string>
     <string name="setup_people_down">Sposta giù %1$s</string>
     <string name="setup_people_delete_title">Eliminare %1$s?</string>
     <string name="setup_people_delete_text">Sparirà da SeniorCare. Nella rubrica del telefono non cambia nulla.</string>
+    <string name="setup_people_last_title">Nessun familiare di riferimento</string>
+    <string name="setup_people_last_text">Era l\'ultimo familiare di riferimento. Nessuno riceverà gli avvisi e l\'SOS preparerà la chiamata al 112.</string>
+    <string name="setup_people_last_confirm">Salva lo stesso</string>
 
     <!-- Autorizzazioni -->
     <string name="setup_perm_title">Autorizzazioni</string>
@@ -110,7 +119,7 @@
     <string name="setup_perm_location_without">Senza posizione, l\'SMS dell\'SOS non dice dove si trova la persona.</string>
 
     <string name="setup_restricted">Android può bloccare SMS e \"Mostra sopra altre app\" perché SeniorCare non arriva dal Play Store. Per sbloccarle: apri i dettagli dell\'app, tocca il menu ⋮ in alto a destra e scegli \"Consenti impostazioni con limitazioni\". Poi torna qui e riprova. Se la voce non c\'è, prova prima a concedere l\'autorizzazione.</string>
-    <string name="setup_vendor_xiaomi">I telefoni Xiaomi, Redmi e Poco chiudono spesso le app. Nei dettagli dell\'app attiva \"Avvio automatico\" e in \"Risparmio batteria\" scegli \"Nessuna restrizione\".</string>
+    <string name="setup_vendor_xiaomi">I telefoni Xiaomi, Redmi e Poco chiudono spesso le app e nascondono gli avvisi. Nei dettagli dell\'app attiva \"Avvio automatico\" e in \"Risparmio batteria\" scegli \"Nessuna restrizione\". Poi apri \"Altre autorizzazioni\" e consenti \"Mostra finestre popup in background\" e \"Mostra su schermata di blocco\".</string>
     <string name="setup_vendor_huawei">I telefoni Huawei e Honor chiudono spesso le app. Nelle impostazioni cerca \"Avvio app\", passa SeniorCare a gestione manuale e attiva tutte le voci.</string>
     <string name="setup_vendor_oppo">Questo telefono può chiudere le app per risparmiare batteria. Nei dettagli dell\'app, alla voce batteria, consenti l\'avvio automatico e l\'attività in background.</string>
     <string name="setup_vendor_samsung">I telefoni Samsung possono sospendere le app poco usate. Nei dettagli dell\'app tocca \"Batteria\" e scegli \"Senza restrizioni\".</string>
@@ -169,6 +178,7 @@
 
     <string name="setup_battery_title">Batteria</string>
     <string name="setup_battery_summary">Avviso al %1$d%%, SMS al %2$d%%</string>
+    <string name="setup_battery_summary_no_sms">Avviso al %1$d%%, SMS spenti</string>
     <string name="setup_battery_enabled">Avvisi di batteria scarica</string>
     <string name="setup_battery_enabled_text">Partono solo se il telefono non è in carica.</string>
     <string name="setup_battery_low">Avvisa chi usa il telefono al</string>
@@ -200,9 +210,10 @@
 
     <string name="setup_internet_title">Internet</string>
     <string name="setup_internet_enabled">Avvisa se il telefono è scollegato</string>
-    <string name="setup_internet_text">Compare un avviso se internet è spento o c\'è la modalità aereo. Android non permette all\'app di riaccenderli: un pulsante apre la schermata giusta.</string>
+    <string name="setup_internet_text">Con la modalità aereo compare un avviso a tutto schermo. Se manca solo internet, l\'avviso è nella schermata principale di SeniorCare. Android non permette all\'app di riaccenderli: un pulsante apre la schermata giusta.</string>
 
     <string name="setup_inactivity_title">Controllo inattività</string>
+    <string name="setup_inactivity_summary_no_sms">%1$s, SMS spenti</string>
     <string name="setup_inactivity_intro">Se di giorno il telefono non viene usato per molte ore, compare la domanda \"Tutto bene?\". Se nessuno risponde, parte un SMS ai familiari.</string>
     <string name="setup_inactivity_honest">L\'SMS dice che il telefono non è usato e da quante ore. Non contiene la posizione né cosa è stato fatto. La persona deve sapere che questo controllo è attivo. Non sostituisce una telefonata: il telefono può essere solo rimasto in un cassetto.</string>
     <string name="setup_inactivity_enabled">Attiva il controllo</string>
@@ -215,7 +226,8 @@
 
     <string name="setup_sms_title">SMS ai familiari</string>
     <string name="setup_sms_enabled">Invia SMS di avviso</string>
-    <string name="setup_sms_cost">Partono da questo telefono e si pagano secondo il suo piano tariffario.</string>
+    <string name="setup_sms_off">Gli SMS ai familiari sono spenti: nessuno verrà avvisato. Riaccendili in \"SMS ai familiari\".</string>
+    <string name="setup_sms_cost">Partono da questo telefono e si pagano secondo il suo piano tariffario. Se li spegni, resta attivo solo l\'SMS dell\'SOS.</string>
     <string name="setup_sms_examples">Esempi di messaggi</string>
     <string name="setup_sms_test">Invia SMS di prova</string>
     <string name="setup_sms_test_title">Inviare un SMS di prova?</string>

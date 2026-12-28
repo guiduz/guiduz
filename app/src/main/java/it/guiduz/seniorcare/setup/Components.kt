@@ -273,6 +273,7 @@ fun ConfirmDialog(
     @StringRes dismiss: Int = R.string.setup_cancel,
     dangerous: Boolean = false,
     onDismiss: () -> Unit,
+    onDecline: () -> Unit = {},
     onConfirm: () -> Unit,
 ) = AlertDialog(
     onDismissRequest = onDismiss,
@@ -283,5 +284,5 @@ fun ConfirmDialog(
             Text(stringResource(confirm), color = if (dangerous) SeniorColors.Danger else SeniorColors.Primary)
         }
     },
-    dismissButton = { TextButton(onDismiss) { Text(stringResource(dismiss)) } },
+    dismissButton = { TextButton({ onDismiss(); onDecline() }) { Text(stringResource(dismiss)) } },
 )
