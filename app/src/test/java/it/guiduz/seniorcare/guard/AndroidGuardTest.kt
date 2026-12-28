@@ -176,6 +176,17 @@ class LoudRingerTest : GuardTest() {
         eventually("silenzio") { audio.getStreamVolume(alarm) == 1 && saved() == null }
     }
 
+    @Test fun `con Non disturbare e sveglie consentite non esce dal silenzioso`() = runBlocking {
+        val notifications = app.getSystemService(NotificationManager::class.java)
+        shadowOf(notifications).setNotificationPolicyAccessGranted(true)
+        notifications.notificationPolicy =
+            NotificationManager.Policy(NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS, 0, 0)
+        notifications.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+        audio.ringerMode = AudioManager.RINGER_MODE_VIBRATE
+        ringer.ringLoud(100)
+        assertEquals(AudioManager.RINGER_MODE_VIBRATE, audio.ringerMode)
+    }
+
     @Test fun `con Non disturbare non suona due volte se il sistema squilla`() = runBlocking {
         val alarm = AudioManager.STREAM_ALARM
         audio.setStreamVolume(alarm, 1, 0)

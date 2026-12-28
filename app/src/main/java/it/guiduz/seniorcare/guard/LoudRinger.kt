@@ -87,6 +87,10 @@ internal class LoudRinger(
         val target = (audio.getStreamMaxVolume(RING) * percent / 100f).roundToInt().coerceAtLeast(1)
         val mode = audio.ringerMode
         if (mode == AudioManager.RINGER_MODE_NORMAL && audio.getStreamVolume(RING) >= target) return true
+        // Uscire dal silenzioso spegne il Non disturbare, che da Android 15 non si può riaccendere.
+        // Se le sveglie passano basta il suono di riserva; altrimenti la chiamata viene prima di tutto.
+        val keepDnd = notifications.dndActive() && notifications.alarmsAllowed()
+        if (keepDnd && mode != AudioManager.RINGER_MODE_NORMAL) return true
 
         val alreadyRaised = runtime.decide { state ->
             if (state.ringToRestore != null) state to true
@@ -96,7 +100,7 @@ internal class LoudRinger(
                 ),
             ) to false
         }
-        attempt { audio.ringerMode = AudioManager.RINGER_MODE_NORMAL }
+        if (!keepDnd) attempt { audio.ringerMode = AudioManager.RINGER_MODE_NORMAL }
         // In silenzioso il sistema dichiara volume 0: quello vero riappare solo tornando a "normale".
         val hidden = audio.getStreamVolume(RING).takeIf { mode != AudioManager.RINGER_MODE_NORMAL && !alreadyRaised }
         attempt { if (audio.getStreamVolume(RING) < target) audio.setStreamVolume(RING, target, 0) }
@@ -216,6 +220,14 @@ internal class LoudRinger(
 
 internal fun NotificationManager.dndActive() =
     currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL
+
+/** Vero se col Non disturbare acceso si sentono comunque le sveglie. */
+private fun NotificationManager.alarmsAllowed() = when (currentInterruptionFilter) {
+    NotificationManager.INTERRUPTION_FILTER_ALARMS -> true
+    NotificationManager.INTERRUPTION_FILTER_PRIORITY -> isNotificationPolicyAccessGranted &&
+        (notificationPolicy?.priorityCategories ?: 0) and NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS != 0
+    else -> false
+}
 
 /** Una telefonata che squilla o è in corso (non le videochiamate delle altre app). */
 @SuppressLint("MissingPermission") // controllato con hasPermission

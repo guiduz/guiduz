@@ -29,6 +29,8 @@ familiare partono via SMS.
   preferiti e "chiamate dai preferiti" consentite. Riserva: l'app suona da sé con
   `USAGE_ALARM` finché il telefono squilla, al massimo 60 s; serve `READ_PHONE_STATE` per
   sapere quando smettere. Da Android 15 l'app non tocca mai il filtro: creerebbe una regola sua.
+  Uscire dal silenzioso lo spegnerebbe senza poterlo riaccendere: l'app lo fa solo se neanche le
+  sveglie passano (silenzio totale), perché lì sarebbe l'unico modo di far sentire il familiare.
   Dopo la chiamata "silenzioso" torna come vibrazione, perché chiederlo accenderebbe Non disturbare.
 - **112.** Un'app non dialer può solo aprire il tastierino già compilato. L'SOS chiama il
   familiare; non è un dispositivo di emergenza certificato e l'app lo dice.

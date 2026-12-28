@@ -134,7 +134,10 @@ def main(apk):
 
     for mode in ("VIBRATE", "SILENT"):
         sh(f"cmd audio set-ringer-mode {mode}")
-        time.sleep(2)
+        time.sleep(1)
+        if mode == "VIBRATE" and ringer()[0] != mode:  # il comando esiste solo da Android 15
+            sh("cmd media_session volume --stream 2 --set 0; media volume --stream 2 --set 0")
+        time.sleep(1)
         before = ringer()
         if before[0] != mode:
             print(f"--      non riesco a impostare {mode} su questa versione: {before}")
@@ -151,16 +154,25 @@ def main(apk):
         hang_up(SCONOSCIUTO)
     sh("cmd notification set_dnd off; cmd audio set-ringer-mode NORMAL")
 
-    sh("cmd notification set_dnd priority")
-    time.sleep(2)
-    rang, _ = incoming(MARIA, 6)
-    players = [l for l in sh("dumpsys audio").splitlines() if "USAGE_ALARM" in l and "state:started" in l]
-    check("Non disturbare: suona la suoneria di riserva", rang and bool(players), players[0][:160] if players else "nessun suono di sveglia")
-    hang_up(MARIA)
-    time.sleep(3)
-    check("Non disturbare: il suono si ferma", not any("USAGE_ALARM" in l and "state:started" in l for l in sh("dumpsys audio").splitlines()))
-    check("Non disturbare: resta come lo ha messo l'utente", sh("settings get global zen_mode") != "0")
-    sh("cmd notification set_dnd off")
+    # Numeri diversi a ogni giro: dopo due chiamate ravvicinate Android lascia passare chiunque.
+    for dnd, number in (("priority", "3331110001"), ("alarms", "3331110002"), ("none", "3331110003")):
+        configure(contacts=[{"id": "1", "name": "Maria", "phone": number, "isCaregiver": True}])
+        sh("input keyevent KEYCODE_HOME")
+        sh(f"cmd notification set_dnd {dnd}")
+        time.sleep(2)
+        zen = sh("settings get global zen_mode")
+        rang, seen = incoming(number, 6)
+        sounds = sorted({u for u in re.findall(r"state:started[^\n]*?usage=(USAGE_ALARM|USAGE_NOTIFICATION_RINGTONE)", sh("dumpsys audio"))})
+        check(f"Non disturbare ({dnd}): il telefono suona", rang and bool(sounds), f"zen {zen}, suoni {sounds}, suoneria {sorted(set(seen))}")
+        hang_up(number)
+        check(f"Non disturbare ({dnd}): il suono si ferma", until("silenzio", lambda: not re.search(r"state:started[^\n]*?usage=(USAGE_ALARM|USAGE_NOTIFICATION_RINGTONE)", sh("dumpsys audio")), 10))
+        time.sleep(2)
+        after = sh("settings get global zen_mode")
+        if dnd == "none":  # qui spegnerlo è l'unico modo per farsi sentire
+            print(f"--      silenzio totale: zen prima {zen}, dopo {after}")
+        else:
+            check(f"Non disturbare ({dnd}): resta come lo ha messo l'utente", after == zen, f"{zen} -> {after}")
+        sh("cmd notification set_dnd off")
 
     configure(unknownCallerPolicy="BLOCK")
     sh("input keyevent KEYCODE_HOME")
