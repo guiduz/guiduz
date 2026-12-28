@@ -8,3 +8,4 @@ local.properties
 *.keystore
 keystore.properties
 .claude/worktrees/
+e2e/esiti/
